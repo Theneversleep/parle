@@ -10,11 +10,11 @@ Les objectifs reformulent les [descripteurs du Conseil de l’Europe](https://ww
 
 ## Lancer l’atelier
 
-Prérequis : Node.js 24.15 ou plus récent et pnpm. Parlé utilise le module [`node:sqlite`](https://nodejs.org/download/release/v24.22.1/docs/api/sqlite.html) intégré à Node pour enregistrer les données locales. La version installée de Next.js reste celle du dépôt et `pnpm` reste le gestionnaire défini par `pnpm-lock.yaml`.
+Parlé utilise le module [`node:sqlite`](https://nodejs.org/download/release/v24.22.1/docs/api/sqlite.html) intégré à Node pour enregistrer les données locales. Le développement manuel demande Node.js 24.15 ou plus récent et pnpm. Sur Windows, le lanceur prépare ces outils localement si nécessaire. La version installée de Next.js reste celle du dépôt et `pnpm` reste le gestionnaire défini par `pnpm-lock.yaml`.
 
 ### Ouvrir sans IDE sur Windows
 
-Après un nouveau clone du dépôt, double-clique une fois sur `Installer Parlé.cmd` pour créer l’icône sur le Bureau. Ensuite, double-clique sur **Parlé.lnk** sur le Bureau. Le raccourci utilise l’icône bleue de Parlé et lance `Lancer Parlé.cmd`, qui prépare le build de production si le code a changé, démarre le serveur local en arrière-plan et ouvre [Parlé](http://127.0.0.1:3210/). Le premier lancement peut installer les dépendances et prendre quelques minutes. Les lancements suivants réutilisent le build et le serveur actifs.
+Après un nouveau clone du dépôt, double-clique sur **Parle.cmd** ou **Installer Parlé.cmd** : l’application s’ouvre directement et son icône **Parlé** est créée sur le Bureau. Ensuite, utilise cette icône pour la rouvrir. Le raccourci est propre à chaque ordinateur et pointe vers le dossier du clone sur cet ordinateur ; il n’est pas transporté par Git. Si Node.js ou pnpm manque, le premier lancement télécharge une copie locale de [Node.js 24.22.1](https://nodejs.org/en/download/archive/v24.22.1) et de pnpm 11.25.0, puis installe les dépendances et prépare le build. Une connexion Internet est nécessaire à cette première préparation, qui peut prendre plusieurs minutes. Les lancements suivants réutilisent les outils, le build et le serveur actifs.
 
 Double-clique sur `Arrêter Parlé.cmd` pour arrêter le serveur lancé par le raccourci. Si le raccourci manque après un déplacement du dossier, recrée-le avec `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/create-shortcut.ps1`. Ajoute `-Desktop` à cette commande pour le placer sur le Bureau. Le port 3210 doit être libre ; ferme un éventuel serveur de développement avant d’utiliser le raccourci.
 

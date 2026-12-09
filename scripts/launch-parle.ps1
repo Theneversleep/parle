@@ -5,6 +5,7 @@ $parleRoot = Split-Path -Parent $PSScriptRoot
 $parleUrl = 'http://127.0.0.1:3210/'
 $parleHealth = $parleUrl + 'api/health'
 $parleDataDir = if ($env:PARLE_DATA_DIR) { $env:PARLE_DATA_DIR } else { Join-Path $env:LOCALAPPDATA 'Parlé' }
+$parleRuntimeRoot = if ($env:PARLE_RUNTIME_DIR) { $env:PARLE_RUNTIME_DIR } else { Join-Path $parleDataDir 'runtime' }
 $parleBuildId = Join-Path $parleRoot '.next\BUILD_ID'
 $parleNextBin = Join-Path $parleRoot 'node_modules\next\dist\bin\next'
 
@@ -22,6 +23,12 @@ function Test-ParlePort {
   finally { $parleSocket.Dispose() }
 }
 
+function Invoke-ParlePnpm([string[]]$Arguments) {
+  if ($parleRuntime.PnpmIsJs) { & $parleRuntime.NodePath $parleRuntime.PnpmPath @Arguments | Out-Host }
+  else { & $parleRuntime.PnpmPath @Arguments | Out-Host }
+  if ($LASTEXITCODE -ne 0) { throw "La commande pnpm $($Arguments[0]) a échoué." }
+}
+
 try {
   $parleStatus = Get-ParleHealth
   if ($parleStatus -and $parleStatus.app -eq 'parle') {
@@ -29,17 +36,14 @@ try {
     Write-Host 'Parlé est déjà ouvert en arrière-plan.'
   } else {
     if (Test-ParlePort) { throw 'Le port 3210 est occupé par une autre application.' }
-    $parleNode = Get-Command node.exe -ErrorAction Stop
-    $parleVersion = [version](& $parleNode.Source -p 'process.versions.node')
-    if ($parleVersion -lt [version]'24.15.0') { throw 'Parlé et SQLite nécessitent Node.js 24.15 ou plus récent.' }
+    $parleRuntime = & (Join-Path $PSScriptRoot 'ensure-runtime.ps1') -RuntimeRoot $parleRuntimeRoot
+    $parleNode = $parleRuntime.NodePath
 
     if (-not (Test-Path -LiteralPath $parleNextBin)) {
-      $parlePnpm = Get-Command pnpm.cmd -ErrorAction SilentlyContinue
-      if (-not $parlePnpm) { throw 'pnpm est nécessaire pour installer les dépendances de Parlé.' }
       Push-Location $parleRoot
       try {
-        & $parlePnpm.Source install --frozen-lockfile
-        if ($LASTEXITCODE -ne 0) { throw "L'installation des dépendances a échoué." }
+        Write-Host 'Installation des dépendances de Parlé (premier lancement)...'
+        Invoke-ParlePnpm -Arguments @('install', '--frozen-lockfile')
       } finally { Pop-Location }
     }
 
@@ -55,13 +59,10 @@ try {
       $parleNeedsBuild = [bool]($parleSources | Where-Object LastWriteTimeUtc -GT $parleBuildTime | Select-Object -First 1)
     }
     if ($parleNeedsBuild) {
-      $parlePnpm = Get-Command pnpm.cmd -ErrorAction SilentlyContinue
-      if (-not $parlePnpm) { throw 'pnpm est nécessaire pour construire Parlé après une mise à jour.' }
       Write-Host 'Préparation de Parlé…'
       Push-Location $parleRoot
       try {
-        & $parlePnpm.Source build
-        if ($LASTEXITCODE -ne 0) { throw 'La construction de Parlé a échoué.' }
+        Invoke-ParlePnpm -Arguments @('build')
       } finally { Pop-Location }
     }
 
@@ -69,7 +70,7 @@ try {
     $parleOut = Join-Path $parleDataDir 'server.out.log'
     $parleErr = Join-Path $parleDataDir 'server.err.log'
     $parleArgs = '"{0}" start --hostname 127.0.0.1 --port 3210' -f $parleNextBin
-    $parleProcess = Start-Process -FilePath $parleNode.Source -ArgumentList $parleArgs -WorkingDirectory $parleRoot `
+    $parleProcess = Start-Process -FilePath $parleNode -ArgumentList $parleArgs -WorkingDirectory $parleRoot `
       -WindowStyle Hidden -RedirectStandardOutput $parleOut -RedirectStandardError $parleErr -PassThru
     Set-Content -LiteralPath (Join-Path $parleDataDir 'server.pid') -Value $parleProcess.Id -NoNewline
 
