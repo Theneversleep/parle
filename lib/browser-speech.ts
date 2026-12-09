@@ -24,6 +24,16 @@ export function browserSpeechAvailable() {
   return Boolean(recognitionClass())
 }
 
+export function speakPhrase(text: string, rate = 0.95) {
+  if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return false
+  const utterance = new SpeechSynthesisUtterance(text)
+  utterance.lang = 'en-US'
+  utterance.rate = rate
+  speechSynthesis.cancel()
+  speechSynthesis.speak(utterance)
+  return true
+}
+
 export function listenOnce(callbacks: {
   start?: () => void
   recognized: (text: string) => void

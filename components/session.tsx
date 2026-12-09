@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { Activity, Level } from '../lib/catalog'
 import { rememberable, type Message } from '../lib/conversation'
-import { demoReply } from '../lib/demo'
 import type { Correction, SessionRecord } from '../lib/profile'
 import { initialSession, RealtimeSession, responseError, type Signal } from '../lib/realtime'
 import { field, Icon, Listen, note, primary, secondary, Wave } from './ui'
@@ -16,7 +15,8 @@ const labels: Record<Signal, string> = {
 type Props = {
   activity: Activity
   level: Level
-  coach: 'codex' | 'realtime' | 'demo' | 'loading'
+  coach: 'codex' | 'realtime' | 'unavailable' | 'loading'
+  onCheckCoach: () => void
   saveCorrections: boolean
   saveHistory: boolean
   onCorrection: (correction: Correction) => void
@@ -70,10 +70,10 @@ function ActivityContext({ activity, turns, onPronunciation, onInsert, lessonOpt
 }
 
 export function PracticeSession(props: Props) {
-  const { activity, level, coach, saveCorrections, saveHistory, onCorrection, onRecord, onComplete, onExit, onPronunciation, onPractice, onRestaurant, lessonOptions } = props
+  const { activity, level, coach, onCheckCoach, saveCorrections, saveHistory, onCorrection, onRecord, onComplete, onExit, onPronunciation, onPractice, onRestaurant, lessonOptions } = props
   const codex = coach === 'codex'
   const liveAvailable = codex || coach === 'realtime'
-  const [service, setService] = useState<'live' | 'codex' | 'demo' | null>(null)
+  const [service, setService] = useState<'live' | 'codex' | null>(null)
   const [connection, setConnection] = useState(initialSession)
   const [messages, setMessages] = useState<Message[]>([])
   const [draft, setDraft] = useState('')
@@ -168,13 +168,12 @@ export function PracticeSession(props: Props) {
     const request = new AbortController()
     codexRequest.current = request
     const history = rememberable(messages)
-    const opening: Message = { id: crypto.randomUUID(), role: 'coach', mode: 'text', status: 'done', text: activity.opening }
     const learner: Message = { id: crypto.randomUUID(), role: 'learner', mode: 'text', status: 'pending', text }
     const replyId = crypto.randomUUID()
     setService('codex')
     setConnection({ mode: 'text', signal: 'thinking', error: null })
     setDraft('')
-    setMessages([...(history.length ? history : [opening]), learner])
+    setMessages(previous => [...previous, learner])
     try {
       const response = await fetch('/api/coach', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: request.signal,
@@ -241,25 +240,11 @@ export function PracticeSession(props: Props) {
   function submit(event: FormEvent) {
     event.preventDefault()
     const text = draft.trim()
-    if (!text || ended || busy || coach === 'loading' || (!codex && connection.signal === 'disconnected')) return
+    if (!text || ended || busy || !liveAvailable || (!codex && connection.signal === 'disconnected')) return
     follow.current = true
     if (codex) {
       closeLiveVoice()
       void sendCodex(text)
-      return
-    }
-    if (!liveAvailable || service === 'demo') {
-      const reply = demoReply(activity, text, turns + 1, level)
-      const id = crypto.randomUUID()
-      const first: Message = { id: crypto.randomUUID(), role: 'coach', mode: 'text', text: activity.opening, status: 'done' }
-      setService('demo')
-      setConnection({ ...initialSession, signal: 'ready' })
-      setMessages(previous => [...(previous.length ? previous : [first]),
-        { id: crypto.randomUUID(), role: 'learner', mode: 'text', status: 'done', text },
-        { id, role: 'coach', mode: 'text', status: 'done', text: reply.text },
-      ])
-      if (reply.correction && saveCorrections) onCorrection({ ...reply.correction, id, date: new Date().toISOString(), activity: activity.title })
-      setDraft('')
       return
     }
     if (!service) { activate(false, text); return }
@@ -280,13 +265,10 @@ export function PracticeSession(props: Props) {
   }
 
   const context = activity.kind !== 'free'
-  const shown: Message[] = messages.length || (service === 'live' && !codex) ? messages : [{
-    id: 'preview', role: 'coach' as const, mode: 'text' as const, status: 'done' as const, text: activity.opening,
-  }]
   const lesson = activity.kind === 'lesson'
   const title = lesson ? `Leçon guidée · ${level}` : activity.kind === 'scenario' ? `Jeu de rôle · ${activity.title}` : activity.title
   const voiceLabel = ended ? 'Séance terminée' : coach === 'loading' ? 'Vérification du coach…'
-    : !liveAvailable || service === 'demo' ? 'Démonstration · Micro coupé'
+    : coach === 'unavailable' ? 'Coach indisponible'
     : connection.mode === 'voice' ? `${labels[connection.signal]} · Micro actif` : connection.signal === 'idle' || connection.signal === 'ready' ? 'Micro coupé' : labels[connection.signal]
   const insert = (phrase: string) => {
     setDraft(phrase)
@@ -328,10 +310,11 @@ export function PracticeSession(props: Props) {
         </header>
       </div>
 
-      {(connection.error || notice || connection.signal === 'connecting') && <div className="mx-auto mt-sm w-full max-w-3xl px-md lg:mt-0 lg:px-0">
+      {(coach === 'unavailable' || connection.error || notice || connection.signal === 'connecting') && <div className="mx-auto mt-sm w-full max-w-3xl px-md lg:mt-0 lg:px-0">
         <div className={note} role="status">
-          <span className="flex items-center gap-sm"><Icon name={connection.signal === 'connecting' ? 'sync' : 'mic_off'} /> {connection.error ?? notice ?? 'Connexion au coach en cours…'}</span>
-          {connection.signal === 'disconnected' && !ended && <button className={secondary} onClick={() => activate(codex)}>Reconnecter</button>}
+          <span className="flex items-center gap-sm"><Icon name={connection.signal === 'connecting' ? 'sync' : 'mic_off'} /> {coach === 'unavailable' ? 'Connecte Codex à ChatGPT sur cet ordinateur pour lancer la conversation.' : connection.error ?? notice ?? 'Connexion au coach en cours…'}</span>
+          {coach === 'unavailable' && <button type="button" className={secondary} onClick={onCheckCoach}>Vérifier la connexion</button>}
+          {liveAvailable && connection.signal === 'disconnected' && !ended && <button className={secondary} onClick={() => activate(codex)}>Reconnecter</button>}
         </div>
       </div>}
 
@@ -345,29 +328,38 @@ export function PracticeSession(props: Props) {
         follow.current = bottom
         setAtEnd(bottom)
       }} className="relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-y-auto p-md lg:rounded-xl lg:border lg:border-line lg:bg-light-surface lg:p-0">
-        <div className="flex flex-col gap-md rounded-xl border border-line bg-light-surface p-md lg:min-h-full lg:rounded-none lg:border-0 lg:p-xl" role="log" aria-label="Transcription en direct" aria-live="polite">
+        <div className="flex flex-col gap-md rounded-xl border border-line bg-light-surface p-md lg:min-h-full lg:rounded-none lg:border-0 lg:p-xl">
           {lesson && <article className="flex flex-col gap-xs rounded-md bg-soft-lilac p-md">
             <span className="text-label-sm uppercase tracking-wider text-light-on-secondary-container">Point de repère</span>
             <p className="text-body-lg">{activity.id === 'questions' ? 'En anglais courant, on évite « I want » face à un interlocuteur. On privilégie « I’d like » ou « Could I have ».' : activity.detail}</p>
           </article>}
-          {shown.map((message, index) => {
-            const coach = message.role === 'coach'
-            const current = coach && index === shown.length - 1
-            return <article key={message.id} className={`flex flex-col ${current ? 'gap-sm rounded border border-primary bg-soft-blue p-md lg:rounded-md lg:p-lg' : coach ? 'gap-xs rounded bg-light-surface-container-low p-sm lg:rounded-md lg:p-md' : 'gap-xs rounded border border-line bg-light-surface p-sm lg:rounded-md lg:p-md'}`}>
-              <div className="flex flex-wrap items-center justify-between gap-sm">
-                <div className="flex items-center gap-sm">
-                  {current ? <span className="inline-flex items-center gap-xs rounded-full bg-primary px-sm py-xs text-label-sm text-light-on-primary"><Icon name="graphic_eq" size={14} /> {lesson ? `Le coach · Exercice ${Math.min(turns + 1, 3)}` : <><span className="lg:hidden">Le coach</span><span className="hidden lg:inline">Tour actuel du coach</span></>}</span>
-                    : <span className={`text-label-sm ${coach ? 'text-light-on-surface-variant' : 'text-primary'}`}>{coach ? 'Le coach' : 'Toi'}{service ? ` · ${time}` : ''}</span>}
-                  {current && service && <span className="hidden text-label-sm tabular-nums text-light-on-surface-variant lg:inline">{time}</span>}
+          {!messages.length && (service !== 'live' || codex) && <article className="flex flex-col gap-sm rounded border border-primary bg-soft-blue p-md lg:rounded-md lg:p-lg">
+            <div className="flex flex-wrap items-center justify-between gap-sm">
+              <span className="inline-flex items-center gap-xs rounded-full bg-primary px-sm py-xs text-label-sm text-light-on-primary"><Icon name="graphic_eq" size={14} /> Question de départ</span>
+              <Listen text={activity.opening} title="Écouter la question de départ" variant="turn" />
+            </div>
+            <p lang="en" className="text-pretty text-utterance-lg-mobile lg:text-utterance-lg">{activity.opening}</p>
+          </article>}
+          <div className="flex flex-col gap-md" role="log" aria-label="Transcription en direct" aria-live="polite">
+            {messages.map((message, index) => {
+              const coach = message.role === 'coach'
+              const current = coach && index === messages.length - 1
+              return <article key={message.id} className={`flex flex-col ${current ? 'gap-sm rounded border border-primary bg-soft-blue p-md lg:rounded-md lg:p-lg' : coach ? 'gap-xs rounded bg-light-surface-container-low p-sm lg:rounded-md lg:p-md' : 'gap-xs rounded border border-line bg-light-surface p-sm lg:rounded-md lg:p-md'}`}>
+                <div className="flex flex-wrap items-center justify-between gap-sm">
+                  <div className="flex items-center gap-sm">
+                    {current ? <span className="inline-flex items-center gap-xs rounded-full bg-primary px-sm py-xs text-label-sm text-light-on-primary"><Icon name="graphic_eq" size={14} /> {lesson ? `Le coach · Exercice ${Math.min(turns + 1, 3)}` : <><span className="lg:hidden">Le coach</span><span className="hidden lg:inline">Tour actuel du coach</span></>}</span>
+                      : <span className={`text-label-sm ${coach ? 'text-light-on-surface-variant' : 'text-primary'}`}>{coach ? 'Le coach' : 'Toi'}{service ? ` · ${time}` : ''}</span>}
+                    {current && service && <span className="hidden text-label-sm tabular-nums text-light-on-surface-variant lg:inline">{time}</span>}
+                  </div>
+                  {!coach && message.mode === 'voice' && <span className="text-label-sm text-light-on-surface-variant">Voix transcrite</span>}
+                  {message.status === 'interrupted' && <span className="text-label-sm text-light-on-surface-variant">Interrompu</span>}
+                  {message.text && coach && message.status !== 'pending' && (!lesson || service) && <span className={current ? '' : 'hidden lg:inline-flex'}><Listen text={message.text} title="Réécouter la réponse" label={current ? 'Réécouter' : 'Écouter'} variant="turn" /></span>}
                 </div>
-                {!coach && message.mode === 'voice' && <span className="text-label-sm text-light-on-surface-variant">Voix transcrite</span>}
-                {message.status === 'interrupted' && <span className="text-label-sm text-light-on-surface-variant">Interrompu</span>}
-                {message.text && coach && message.status !== 'pending' && (!lesson || service) && <span className={current ? '' : 'hidden lg:inline-flex'}><Listen text={message.text} title="Réécouter la réponse" label={current ? 'Réécouter' : 'Écouter'} variant="turn" /></span>}
-              </div>
-              <p lang="en" className="whitespace-pre-wrap break-words text-pretty text-utterance-lg-mobile lg:text-utterance-lg">{message.text || (message.status === 'failed' ? 'La transcription n’a pas abouti.' : '…')}</p>
-            </article>
-          })}
-          {!shown.length && service === 'live' && <p className="text-body-md text-light-on-surface-variant">Le coach prépare la première question.</p>}
+                <p lang="en" className="whitespace-pre-wrap break-words text-pretty text-utterance-lg-mobile lg:text-utterance-lg">{message.text || (message.status === 'failed' ? 'La transcription n’a pas abouti.' : '…')}</p>
+              </article>
+            })}
+            {!messages.length && liveAvailable && service === 'live' && !codex && connection.signal !== 'disconnected' && <p className="text-body-md text-light-on-surface-variant">Le coach prépare la première question.</p>}
+          </div>
         </div>
       </div>
       {!atEnd && <button className={`${secondary} mx-auto`} onClick={() => { if (log.current) log.current.scrollTop = log.current.scrollHeight }}><Icon name="arrow_downward" /> Dernier message</button>}
@@ -387,7 +379,7 @@ export function PracticeSession(props: Props) {
               <input ref={input} aria-label="Écrire une réponse en anglais" placeholder={lesson ? 'Could I have a glass of tap water, please?' : 'Écris en anglais…'} lang="en" maxLength={2800}
                 className={`${field} col-span-2 row-start-2 min-h-[44px] w-full lg:min-w-[200px] lg:flex-1 lg:text-body-lg`} value={draft} onChange={event => setDraft(event.target.value)} />
               <button type="submit" className="col-start-2 row-start-1 inline-flex h-[44px] w-[44px] items-center justify-center gap-xs rounded-full bg-primary text-label-lg text-light-on-primary hover:bg-pressed lg:w-auto lg:px-lg"
-                aria-label="Envoyer" disabled={busy || coach === 'loading' || !draft.trim() || (!codex && connection.signal === 'disconnected')}><span className="hidden lg:inline">Envoyer</span><Icon name="arrow_upward" size={20} /></button>
+                aria-label="Envoyer" disabled={busy || !liveAvailable || !draft.trim() || (!codex && connection.signal === 'disconnected')}><span className="hidden lg:inline">Envoyer</span><Icon name="arrow_upward" size={20} /></button>
             </>
             {connection.mode === 'voice' && (connection.signal === 'speaking' || (!codex && lastPlayerResponse)) && <div className="col-span-2 flex flex-wrap items-center gap-sm text-label-sm text-primary">
               <button type="button" className="underline" onClick={() => rtc.current?.interrupt()}>Interrompre</button>

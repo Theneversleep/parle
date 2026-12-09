@@ -18,8 +18,9 @@ const exercises = [
 
 type HomeView = 'placement' | 'scenarios' | 'professional' | 'lessons' | 'pronunciation' | 'revision' | 'settings'
 
-export function Home({ profile, onView, onSpeak, onRestaurant }: {
+export function Home({ profile, coachStatus, onView, onSpeak, onRestaurant }: {
   profile: Profile
+  coachStatus: 'available' | 'unavailable' | 'loading'
   onView: (view: HomeView) => void
   onSpeak: () => void
   onRestaurant: () => void
@@ -36,7 +37,7 @@ export function Home({ profile, onView, onSpeak, onRestaurant }: {
     <section aria-label="Coaching en direct et progression" className="grid grid-cols-1 items-stretch gap-lg lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <div className="grid grid-cols-1 items-center gap-lg overflow-hidden rounded-xl bg-primary p-lg text-light-on-primary md:grid-cols-[minmax(0,1.5fr)_minmax(0,0.7fr)] lg:p-xl">
         <div className="flex flex-col gap-md">
-          <span className="inline-flex items-center gap-xs self-start rounded-full bg-pressed px-md py-xs text-label-sm"><Icon name="graphic_eq" size={16} /> Coach IA en direct</span>
+          <span className="inline-flex items-center gap-xs self-start rounded-full bg-pressed px-md py-xs text-label-sm"><Icon name="graphic_eq" size={16} /> {coachStatus === 'available' ? 'Coach IA en direct' : coachStatus === 'loading' ? 'Vérification du coach…' : 'Coach indisponible'}</span>
           <h2 className="font-headline text-headline-md text-light-on-primary">Pratique ton anglais en direct</h2>
           <p className="text-pretty text-body-lg text-soft-blue">Parle librement ou reprends ta scène « Au restaurant » avec transcription instantanée et clavier intégré.</p>
           <div className="flex flex-wrap items-center gap-sm pt-xs">

@@ -15,7 +15,7 @@ Ouvre [Parlé en local](http://127.0.0.1:3210/).
 
 ## Utiliser Codex avec ChatGPT
 
-Le serveur local cherche la commande `codex`. Si `codex login status` affiche « Logged in using ChatGPT », Parlé utilise cette session pour la conversation, les corrections et le diagnostic. Aucune clé API n’est nécessaire. Si Codex est absent du PATH du serveur, indique le chemin du binaire via `PARLE_CODEX_BIN` dans `.env.local` et redémarre le serveur. Sans session connectée, le mode démonstration reste accessible.
+Le serveur local cherche la commande `codex`. Si `codex login status` affiche « Logged in using ChatGPT », Parlé utilise cette session pour la conversation, les corrections et le diagnostic. Aucune clé API n’est nécessaire. Si Codex est absent du PATH du serveur, indique le chemin du binaire via `PARLE_CODEX_BIN` dans `.env.local` et redémarre le serveur. La conversation nécessite un coach connecté. Tu peux vérifier sa disponibilité depuis la séance ou les réglages.
 
 Dans Chrome, sélectionne « Micro », autorise l’accès, puis parle. Le micro et la voix de Codex passent en continu par WebRTC. La transcription s’affiche au fil de l’échange et tu peux reprendre la parole pendant que le coach répond. Clique de nouveau sur « Micro » ou sur « Clavier » pour couper la capture. Le diagnostic et la répétition de phrases utilisent la dictée du navigateur. La répétition compare les mots reconnus à la phrase modèle.
 

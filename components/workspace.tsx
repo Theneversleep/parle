@@ -113,16 +113,20 @@ export function Workspace() {
   const [localReady, setLocalReady] = useState(false)
   const [storageError, setStorageError] = useState(false)
   const [providers, setProviders] = useState<{ codex: boolean; openAI: boolean; pronunciation: boolean } | null>(null)
+  const [providerCheck, setProviderCheck] = useState(0)
   const [browserVoice, setBrowserVoice] = useState(false)
   const [erase, setErase] = useState(false)
   const [retentionChoice, setRetentionChoice] = useState<Retention | null>(null)
   const [viewedHistory, setViewedHistory] = useState<string | null>(null)
-  const coach = !providers ? 'loading' : providers.codex ? 'codex' : providers.openAI ? 'realtime' : 'demo'
+  const coach = !providers ? 'loading' : providers.codex ? 'codex' : providers.openAI ? 'realtime' : 'unavailable'
 
   useEffect(() => {
     try { setProfile(readProfile(localStorage.getItem(storageKey))) } catch { setStorageError(true) }
     setLocalReady(true)
     setBrowserVoice(browserSpeechAvailable())
+  }, [])
+
+  useEffect(() => {
     const request = new AbortController()
     const unavailable = { codex: false, openAI: false, pronunciation: false }
     void fetch('/api/status', { signal: request.signal })
@@ -130,7 +134,12 @@ export function Workspace() {
       .then(status => { if (!request.signal.aborted) setProviders(status ?? unavailable) })
       .catch(() => { if (!request.signal.aborted) setProviders(unavailable) })
     return () => request.abort()
-  }, [])
+  }, [providerCheck])
+
+  function checkCoach() {
+    setProviders(null)
+    setProviderCheck(previous => previous + 1)
+  }
 
   useEffect(() => {
     if (!localReady) return
@@ -204,7 +213,7 @@ export function Workspace() {
     case 'session':
     case 'lessons': {
       const current = view === 'lessons' ? lesson : activity
-      screen = <PracticeSession key={current.id} activity={current} level={profile.level ?? 'A2'} coach={coach}
+      screen = <PracticeSession key={current.id} activity={current} level={profile.level ?? 'A2'} coach={coach} onCheckCoach={checkCoach}
         saveHistory={profile.retention === 'full'} saveCorrections={profile.retention !== 'level'} onCorrection={saveCorrection}
         onRecord={saveSession} onPractice={savePractice} onComplete={completeLesson}
         onExit={() => navigate(current.kind === 'scenario' ? scenarioReturn : view === 'lessons' ? 'home' : current.kind === 'lesson' ? 'lessons' : 'home')}
@@ -292,13 +301,16 @@ export function Workspace() {
             </label>
             <p>{coach === 'codex' ? 'Coach Codex · Connecté via ChatGPT' : coach === 'realtime' ? 'Coach OpenAI · Connecté' : coach === 'loading' ? 'Vérification du coach…' : 'Coach Codex · À connecter'}</p>
             <p>{coach === 'codex' || coach === 'realtime' ? 'Voix · Conversation en direct' : browserVoice ? 'Voix · Dictée du navigateur' : 'Voix · Ouvre Parlé dans Chrome'}</p>
-            {coach === 'demo' && <p className="text-light-on-surface-variant">Connecte Codex à ChatGPT sur cet ordinateur, puis recharge Parlé.</p>}
+            {coach === 'unavailable' && <div className="flex flex-wrap items-center justify-between gap-sm">
+              <p className="text-light-on-surface-variant">Connecte Codex à ChatGPT sur cet ordinateur.</p>
+              <button type="button" className={secondary} onClick={checkCoach}>Vérifier la connexion</button>
+            </div>}
           </div>
         </details>
       </Page>
       break
     default:
-      screen = <Home profile={profile} onView={navigate} onSpeak={() => start(free)} onRestaurant={() => start(scenarios[0])} />
+      screen = <Home profile={profile} coachStatus={coach === 'realtime' || coach === 'codex' ? 'available' : coach} onView={navigate} onSpeak={() => start(free)} onRestaurant={() => start(scenarios[0])} />
   }
 
   return <div className="min-viewport flex flex-col lg:grid lg:grid-cols-[232px_minmax(0,1fr)]">
@@ -322,7 +334,7 @@ export function Workspace() {
       </div>
       <button className="flex flex-col items-start gap-xs border-t border-line px-sm pt-md text-label-sm" onClick={() => navigate(profile.level ? 'settings' : 'placement')}>
         <span>{railLabel}</span>
-        {view === 'home' && <span className="text-light-on-surface-variant">{coach === 'codex' ? 'Codex connecté' : coach === 'realtime' ? 'Micro prêt' : coach === 'loading' ? 'Connexion au coach…' : 'Démonstration au clavier'}</span>}
+        {view === 'home' && <span className="text-light-on-surface-variant">{coach === 'codex' ? 'Codex connecté' : coach === 'realtime' ? 'Micro prêt' : coach === 'loading' ? 'Connexion au coach…' : 'Coach indisponible'}</span>}
       </button>
     </aside>
     <main id="main" className="min-w-0 flex-1" tabIndex={-1}>

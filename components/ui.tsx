@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { speakPhrase } from '../lib/demo'
+import { speakPhrase } from '../lib/browser-speech'
 
 export const primary = 'inline-flex min-h-[44px] items-center justify-center gap-sm rounded-full bg-primary px-lg py-sm text-label-lg text-light-on-primary hover:bg-pressed'
 export const secondary = 'inline-flex min-h-[44px] items-center justify-center gap-sm rounded-full border border-line bg-light-surface px-md py-sm text-label-lg text-light-on-surface hover:bg-soft-blue'

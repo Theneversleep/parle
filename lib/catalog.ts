@@ -27,7 +27,6 @@ export type Activity = {
     coach: string
     steps: string[]
     phraseCaptions: string[]
-    followUps: string[]
   }
 }
 
@@ -65,7 +64,6 @@ const teamUpdate = {
     coach: 'Play a teammate leading a project check-in. Ask about progress, offer help with the blocker, then agree on a realistic deadline.',
     steps: ['Résumer l’avancement', 'Expliquer ce qui bloque', 'Proposer une date'],
     phraseCaptions: ['Dire que le délai est tenable', 'Expliquer ce qui bloque', 'Négocier le délai'],
-    followUps: ['What is the main thing you need help with?', 'What delivery date would you suggest?'],
   },
 } satisfies Activity
 
@@ -83,7 +81,6 @@ export const professionalScenarios = [
       coach: 'Play a friendly hiring manager. Ask for a short introduction, then for a work example with a specific action and result. Invite a question about the role. Let the learner use an invented background.',
       steps: ['Présenter ton parcours', 'Décrire une action et son résultat', 'Poser une question sur le poste'],
       phraseCaptions: ['Décrire tes responsabilités', 'Introduire un exemple', 'Clarifier les attentes du poste'],
-      followUps: ['Could you give me a specific example of a project you worked on?', 'What was the result of your work?', 'What would you like to know about the role?'],
     },
   },
   {
@@ -96,7 +93,6 @@ export const professionalScenarios = [
       coach: 'Play a client who needs to change an existing order before Friday. Share the details as the learner asks for them, confirm or clarify their summary, and agree on a specific follow-up.',
       steps: ['Poser une question de clarification', 'Reformuler la demande', 'Confirmer la prochaine étape'],
       phraseCaptions: ['Demander des précisions', 'Vérifier ta compréhension', 'Confirmer une échéance'],
-      followUps: ['We need ten more units, and we still need the order by Friday. Is that possible?', 'Could you repeat the details so I know we’re on the same page?', 'When should I expect an update?'],
     },
   },
 ] satisfies Activity[]

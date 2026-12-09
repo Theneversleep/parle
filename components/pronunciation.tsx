@@ -1,9 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { listenOnce } from '../lib/browser-speech'
+import { listenOnce, speakPhrase } from '../lib/browser-speech'
 import { lessons } from '../lib/catalog'
-import { speakPhrase } from '../lib/demo'
 import { responseError } from '../lib/realtime'
 import { field, Icon, Listen, note, Page, PageHeader, primary, secondary, sheet } from './ui'
 
