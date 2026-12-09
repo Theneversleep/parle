@@ -148,6 +148,19 @@ export function Workspace({ children }: { children: ReactNode }) {
   }, [hasLevel, providerCheck])
 
   useEffect(() => {
+    if (!hasLevel || providers?.codex) return
+    const check = () => {
+      if (document.visibilityState === 'visible') setProviderCheck(previous => previous + 1)
+    }
+    const timer = window.setInterval(check, 20_000)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [hasLevel, providers?.codex])
+
+  useEffect(() => {
     if (!localReady) return
     const raw = JSON.stringify(profile)
     try { localStorage.setItem(storageKey, raw) }
