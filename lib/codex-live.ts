@@ -1,9 +1,8 @@
-import { spawn } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
-import { codexEnvironment, codexExecutable, codexToolRestrictions } from './codex.ts'
+import { launchCodexAppServer } from './codex.ts'
 import { asRecord, fail } from './provider.ts'
 import type { CodexVoiceFrame } from './live-voice.ts'
 
@@ -28,9 +27,7 @@ export async function codexLive(request: Request, sdp: string, instructions: str
     return fail(connectionError, 408)
   }
 
-  const child = spawn(codexExecutable(), ['app-server', '--stdio', ...codexToolRestrictions], {
-    cwd: directory, env: codexEnvironment(), stdio: ['pipe', 'pipe', 'ignore'],
-  })
+  const child = launchCodexAppServer(directory)
   const lines = createInterface({ input: child.stdout })
   const encoder = new TextEncoder()
   let controller: ReadableStreamDefaultController<Uint8Array>

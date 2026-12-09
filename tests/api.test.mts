@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { POST as coach } from '../app/api/coach/route.ts'
 import { POST as codexLive } from '../app/api/codex-live/route.ts'
+import { readNdjson } from '../lib/ndjson.ts'
+import type { CoachFrame } from '../lib/coach-reply.ts'
 import { POST as realtime } from '../app/api/realtime/route.ts'
 import { POST as placement } from '../app/api/placement/route.ts'
 import { POST as revision } from '../app/api/revision/route.ts'
@@ -87,6 +89,73 @@ if (process.argv[2] === 'login') {
     const noRetention = await coach(post('/api/coach', { activity: 'free', level: 'A2', text: 'I go yesterday.', history: [], saveCorrection: false }))
     assert.equal(noRetention.status, 200)
     assert.equal((await noRetention.json()).correction, null)
+  } finally {
+    process.env.PARLE_CODEX_BIN = previous
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('the coach streams only reply text and reuses the Codex thread on the next turn', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'parle-codex-stream-test-'))
+  const previous = process.env.PARLE_CODEX_BIN
+  const binary = join(directory, 'codex')
+  try {
+    await writeFile(binary, `#!${process.execPath}
+const assert = require('node:assert/strict')
+assert.equal(process.env.OPENAI_API_KEY, undefined)
+if (process.argv[2] === 'login') {
+  console.log('Logged in using ChatGPT')
+} else {
+  const lines = require('node:readline').createInterface({ input: process.stdin })
+  const send = value => console.log(JSON.stringify(value))
+  const notify = (method, params) => send({ method, params: { ...params, threadId: 'thread-1' } })
+  let rounds = 0
+  lines.on('line', line => {
+    const request = JSON.parse(line)
+    if (request.method === 'initialize') send({ id: request.id, result: {} })
+    if (request.method === 'thread/start') {
+      assert.equal(request.params.ephemeral, true)
+      send({ id: request.id, result: { thread: { id: 'thread-1' } } })
+    }
+    if (request.method !== 'turn/start') return
+    const input = JSON.parse(request.params.input[0].text)
+    assert.deepEqual(input.history, [])
+    const text = ++rounds === 1 ? 'Hello! What are you practising?' : 'Nice. What would you like to practise next?'
+    assert.equal(input.latest, rounds === 1 ? 'Hello.' : 'English.')
+    const reply = JSON.stringify({ text, correction: null })
+    send({ id: request.id, result: { turn: { id: String(rounds) } } })
+    notify('item/agentMessage/delta', { delta: reply.slice(0, 15) })
+    notify('item/agentMessage/delta', { delta: reply.slice(15) })
+    notify('item/completed', { item: { type: 'agentMessage', text: reply } })
+    notify('turn/completed', { turn: { status: 'completed' } })
+    if (rounds === 2) {
+      lines.close()
+      process.stdin.destroy()
+    }
+  })
+}
+`, { mode: 0o700 })
+    process.env.PARLE_CODEX_BIN = binary
+    const sessionId = crypto.randomUUID()
+    async function turn(text: string, history: { role: string; text: string }[]) {
+      const request = post('/api/coach', { activity: 'free', level: 'A2', text, history, sessionId, saveCorrection: false }, { Accept: 'application/x-ndjson' })
+      const response = await coach(request)
+      assert.equal(response.status, 200)
+      assert.match(response.headers.get('content-type') ?? '', /ndjson/)
+      const frames: CoachFrame[] = []
+      for await (const frame of readNdjson<CoachFrame>(response.body!)) frames.push(frame)
+      return frames
+    }
+    const first = await turn('Hello.', [])
+    assert.deepEqual(first, [
+      { type: 'delta', text: 'Hello!' },
+      { type: 'delta', text: ' What are you practising?' },
+      { type: 'done', text: 'Hello! What are you practising?', correction: null },
+    ])
+    const firstReply = first.at(-1)
+    assert.ok(firstReply?.type === 'done')
+    const second = await turn('English.', [{ role: 'learner', text: 'Hello.' }, { role: 'coach', text: firstReply.text }])
+    assert.deepEqual(second.at(-1), { type: 'done', text: 'Nice. What would you like to practise next?', correction: null })
   } finally {
     process.env.PARLE_CODEX_BIN = previous
     await rm(directory, { recursive: true, force: true })

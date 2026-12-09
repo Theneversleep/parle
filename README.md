@@ -19,6 +19,8 @@ Le serveur local cherche la commande `codex`. Si `codex login status` affiche «
 
 Dans Chrome, sélectionne « Micro », autorise l’accès, puis parle. Le micro et la voix de Codex passent en continu par WebRTC. La transcription s’affiche au fil de l’échange et tu peux reprendre la parole pendant que le coach répond. Clique de nouveau sur « Micro » ou sur « Clavier » pour couper la capture. Le diagnostic et la répétition de phrases utilisent la dictée du navigateur. La répétition compare les mots reconnus à la phrase modèle.
 
+Au clavier, les mots du coach s’affichent à mesure qu’ils arrivent. Parlé réutilise la même session Codex pendant l’échange et la ferme après 75 secondes d’inactivité.
+
 La connexion Codex est réservée au serveur de cet ordinateur, sur l’interface de boucle locale. La voix utilise le protocole expérimental de Codex App Server, vérifié avec la version distribuée par l’app ChatGPT sur ce Mac. L’audio va à Codex par WebRTC. Les préférences, la progression et les éléments que tu choisis de conserver restent dans le navigateur. L’application ne stocke aucun enregistrement.
 
 Sur une installation sans session Codex, la configuration facultative de `.env.example` permet encore d’utiliser OpenAI Realtime via WebRTC et Azure Speech pour l’évaluation acoustique.

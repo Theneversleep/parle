@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -20,7 +20,7 @@ const execArgs = [
 let running = 0
 let loginCheck: { executable: string; expires: number; ready: Promise<boolean> } | undefined
 
-class CodexError extends Error {
+export class CodexError extends Error {
   readonly status: number
 
   constructor(status: number, message: string) {
@@ -40,6 +40,12 @@ export function codexEnvironment() {
     if (/^(?:OPENAI_|CODEX_API_|CODEX_BASE_URL$|AZURE_SPEECH_KEY$)/.test(name)) delete env[name]
   }
   return env
+}
+
+export function launchCodexAppServer(cwd: string) {
+  return spawn(codexExecutable(), ['app-server', '--stdio', '-c', 'model_provider="openai"', ...codexToolRestrictions], {
+    cwd, env: codexEnvironment(), stdio: ['pipe', 'pipe', 'ignore'],
+  })
 }
 
 function run(bin: string, args: string[], options: { timeout: number; cwd?: string; signal?: AbortSignal }, prompt?: string) {

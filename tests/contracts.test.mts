@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import { emptyProfile, retainProfile, rememberSession, readProfile, practiceStreak } from '../lib/profile.ts'
 import { conversationEvent, historyItem, rememberable } from '../lib/conversation.ts'
 import { placementAnswers, sessionConfig } from '../lib/contracts.ts'
-import { voiceTranscript, voiceFrames, type CodexVoiceFrame } from '../lib/live-voice.ts'
+import { voiceTranscript, type CodexVoiceFrame } from '../lib/live-voice.ts'
+import { readNdjson } from '../lib/ndjson.ts'
+import { coachTextPrefix } from '../lib/coach-reply.ts'
 import { activities, professionalScenarios } from '../lib/catalog.ts'
 
 test('reducing retention drops the data excluded by the new setting', () => {
@@ -112,6 +114,13 @@ test('live Codex reads split JSON frames without losing accented transcript char
     },
   })
   const decoded = []
-  for await (const event of voiceFrames(stream)) decoded.push(event)
+  for await (const event of readNdjson<CodexVoiceFrame>(stream)) decoded.push(event)
   assert.deepEqual(decoded, events)
+})
+
+test('coach streaming decodes partial JSON text without leaking syntax or corrections', () => {
+  assert.equal(coachTextPrefix('{"te'), '')
+  assert.equal(coachTextPrefix('{"text":"She said \\'), 'She said ')
+  assert.equal(coachTextPrefix('{"text":"She said \\"Hello\\".'), 'She said "Hello".')
+  assert.equal(coachTextPrefix('{"text":"Très bien.","correction":{"original":"sample"}}'), 'Très bien.')
 })

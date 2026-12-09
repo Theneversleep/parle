@@ -1,5 +1,6 @@
 import { conversationEvent, historyItem, rememberable, type Message, type RealtimeEvent } from './conversation'
-import { voiceFrames, voiceTranscript, type CodexVoiceFrame } from './live-voice'
+import { voiceTranscript, type CodexVoiceFrame } from './live-voice'
+import { readNdjson } from './ndjson'
 import type { Level } from './catalog'
 
 export type Signal = 'idle' | 'connecting' | 'ready' | 'hearing' | 'thinking' | 'speaking' | 'disconnected'
@@ -168,7 +169,7 @@ export class RealtimeSession {
       })
       if (!result.ok) throw new Error(await responseError(result, 'La connexion au coach a échoué.'))
       if (run !== this.generation) return
-      const frames = this.codex && result.body ? voiceFrames(result.body) : null
+      const frames = this.codex && result.body ? readNdjson<CodexVoiceFrame>(result.body) : null
       let answer: string
       if (frames) {
         const first = await frames.next()

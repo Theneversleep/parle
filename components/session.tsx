@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { Activity, Level } from '../lib/catalog'
+import type { CoachFrame, CoachReply } from '../lib/coach-reply'
 import { rememberable, type Message } from '../lib/conversation'
+import { readNdjson } from '../lib/ndjson'
 import type { Correction, SessionRecord } from '../lib/profile'
 import { initialSession, RealtimeSession, responseError, type Signal } from '../lib/realtime'
 import { field, Icon, Listen, note, primary, secondary, Wave } from './ui'
@@ -176,23 +178,43 @@ export function PracticeSession(props: Props) {
     setMessages(previous => [...previous, learner])
     try {
       const response = await fetch('/api/coach', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: request.signal,
+        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' }, signal: request.signal,
         body: JSON.stringify({
-          activity: activity.id, level, text, saveCorrection: saveCorrections,
+          activity: activity.id, level, text, sessionId, saveCorrection: saveCorrections,
           history: history.slice(-10).map(({ role, text }) => ({ role, text: text.slice(0, 1600) })),
         }),
       })
       if (!response.ok) throw new Error(await responseError(response, 'Codex n’a pas pu répondre.'))
-      const reply: { text: string; correction: Pick<Correction, 'original' | 'improved' | 'explanation'> | null } = await response.json()
+      if (!response.body) throw new Error('Codex n’a pas ouvert le flux de réponse.')
+      let reply: CoachReply | undefined
+      let visible = ''
+      for await (const frame of readNdjson<CoachFrame>(response.body)) {
+        if (request.signal.aborted) return
+        if (frame.type === 'error') throw new Error(frame.message)
+        if (frame.type === 'done') {
+          reply = frame
+          continue
+        }
+        visible += frame.text
+        const partial: Message = { id: replyId, role: 'coach', mode: 'text', status: 'pending', text: visible }
+        setMessages(previous => previous.some(message => message.id === replyId)
+          ? previous.map(message => message.id === replyId ? partial : message)
+          : [...previous, partial])
+      }
       if (request.signal.aborted) return
+      if (!reply) throw new Error('La réponse de Codex a été interrompue.')
+      const { text: replyText, correction } = reply
       reviewed.current.add(replyId)
-      setMessages(previous => [...previous.map(message => message.id === learner.id ? { ...message, status: 'done' as const } : message),
-        { id: replyId, role: 'coach', mode: 'text', text: reply.text, status: 'done' }])
-      if (reply.correction && saveCorrections) onCorrection({ ...reply.correction, id: replyId, date: new Date().toISOString(), activity: activity.title })
+      setMessages(previous => {
+        const complete = previous.filter(message => message.id !== replyId)
+          .map(message => message.id === learner.id ? { ...message, status: 'done' as const } : message)
+        return [...complete, { id: replyId, role: 'coach', mode: 'text', text: replyText, status: 'done' }]
+      })
+      if (correction && saveCorrections) onCorrection({ ...correction, id: replyId, date: new Date().toISOString(), activity: activity.title })
       setConnection({ mode: 'text', signal: 'ready', error: null })
     } catch (error) {
       if (request.signal.aborted) return
-      setMessages(previous => previous.filter(message => message.id !== learner.id))
+      setMessages(previous => previous.filter(message => message.id !== learner.id && message.id !== replyId))
       setDraft(previous => previous || text)
       setConnection({ mode: 'text', signal: 'ready', error: error instanceof Error ? error.message : 'Codex n’a pas pu répondre.' })
     } finally {
