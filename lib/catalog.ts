@@ -5,6 +5,14 @@ export const levelLabels: Record<Level, string> = {
   A1: 'Débutant', A2: 'Élémentaire', B1: 'Intermédiaire', B2: 'Intermédiaire avancé', C1: 'Avancé',
 }
 
+export const levelGoals: Record<Level, { title: string; detail: string }> = {
+  A1: { title: 'Faire tes premiers échanges', detail: 'Présente-toi, parle de ta routine et réponds à des questions simples.' },
+  A2: { title: 'Te débrouiller au quotidien', detail: 'Formule une demande, parle de tes projets et précise ce dont tu as besoin.' },
+  B1: { title: 'Tenir une conversation', detail: 'Raconte une expérience, donne ton avis et appuie-le par un exemple.' },
+  B2: { title: 'Défendre tes idées', detail: 'Compare des options, réponds à une objection et trouve un compromis.' },
+  C1: { title: 'T’exprimer avec nuance', detail: 'Exprime des réserves avec tact et formule des recommandations précises.' },
+}
+
 export const questions = [
   'What’s your name, and where are you from?',
   'What do you usually do on a weekday?',
@@ -30,6 +38,18 @@ export type Activity = {
   }
 }
 
+export type Lesson = Activity & {
+  kind: 'lesson'
+  level: Level
+  prompts: [string, string]
+  pronunciation: string
+}
+
+export type Scenario = Activity & {
+  kind: 'scenario'
+  levels: readonly Level[]
+}
+
 export const free: Activity = {
   id: 'free', title: 'Conversation libre', kind: 'free',
   detail: 'Choisis un sujet et commence à parler.', objective: 'Tenir une conversation en anglais.',
@@ -37,25 +57,37 @@ export const free: Activity = {
   phrases: ['Could you say that again?', 'Let me think for a second.', 'How do you say… in English?'],
 }
 
-const everydayScenarios: Activity[] = [
+export const scenarios = [
   {
-    id: 'restaurant', title: 'Au restaurant', kind: 'scenario', domain: 'Vie quotidienne',
+    id: 'restaurant' as const, title: 'Au restaurant', kind: 'scenario', domain: 'Vie quotidienne', levels: ['A1', 'A2', 'B1'],
     detail: 'Passe une commande, pose une question sur le menu et demande l’addition.',
     objective: 'Commander un plat et demander l’addition.',
     opening: 'Good evening. Are you ready to order?',
     phrases: ['I’d like the salmon, please.', 'Still or sparkling water?', 'Could we have the bill, please?'],
   },
   {
-    id: 'travel', title: 'À l’hôtel', kind: 'scenario', domain: 'Déplacements',
+    id: 'travel' as const, title: 'À l’hôtel', kind: 'scenario', domain: 'Déplacements', levels: ['A2', 'B1'],
     detail: 'Confirmer une réservation, demander une chambre calme et vérifier les horaires.',
     objective: 'Confirmer une réservation, préciser tes préférences et demander l’heure du départ.',
     opening: 'Welcome. Do you have a reservation with us?',
     phrases: ['I have a reservation under…', 'Would it be possible to have a quiet room?', 'What time is check-out?'],
   },
-]
+  {
+    id: 'booking-dispute' as const, title: 'Un problème de réservation', kind: 'scenario', domain: 'Déplacements', levels: ['B2', 'C1'],
+    detail: 'Explique l’écart entre ta réservation et la prestation, puis négocie une solution.',
+    objective: 'Présenter des faits précis, faire une demande et évaluer une proposition.',
+    opening: 'I understand there is a problem with your room. Could you tell me what happened?',
+    phrases: ['The confirmation states that breakfast is included.', 'I understand the situation, but…', 'Would a partial refund be an option?'],
+    roleplay: {
+      coach: 'Play a hotel manager. The traveller was charged for an advertised included breakfast. Ask what their confirmation says and offer one realistic remedy. Invite a counterproposal if it does not meet their needs.',
+      steps: ['Décrire le problème avec précision', 'Demander une solution concrète', 'Proposer un compromis'],
+      phraseCaptions: ['Citer une confirmation', 'Exprimer une réserve', 'Négocier un remboursement'],
+    },
+  },
+] satisfies Scenario[]
 
 const teamUpdate = {
-  id: 'interview' as const, title: 'Point d’équipe', kind: 'scenario', domain: 'Travail',
+  id: 'interview' as const, title: 'Point d’équipe', kind: 'scenario', domain: 'Travail', levels: ['A2', 'B1', 'B2'],
   detail: 'Résumer l’avancement d’un dossier et proposer une date de livraison réaliste.',
   objective: 'Résumer ton avancement, signaler un obstacle et convenir d’une date.',
   opening: 'How is the project going? Could you give us a quick update?',
@@ -65,14 +97,24 @@ const teamUpdate = {
     steps: ['Résumer l’avancement', 'Expliquer ce qui bloque', 'Proposer une date'],
     phraseCaptions: ['Dire que le délai est tenable', 'Expliquer ce qui bloque', 'Négocier le délai'],
   },
-} satisfies Activity
-
-export const scenarios = [...everydayScenarios, teamUpdate]
+} satisfies Scenario
 
 export const professionalScenarios = [
+  {
+    id: 'first-day' as const, title: 'Premier jour au travail', kind: 'scenario', domain: 'Travail', levels: ['A1', 'A2'],
+    detail: 'Présente-toi à un collègue et demande où se déroule la première réunion.',
+    objective: 'Dire ton nom et ton rôle, puis poser une question pratique.',
+    opening: 'Hi, welcome to the team. I’m Alex. What’s your name?',
+    phrases: ['Hi, I’m new here.', 'I work in…', 'Where is the meeting room?'],
+    roleplay: {
+      coach: 'Play a welcoming colleague. Use short phrases and ask one question at a time about the learner’s name and role. Let them ask where the first meeting is.',
+      steps: ['Saluer un collègue', 'Dire ton rôle', 'Demander où a lieu la réunion'],
+      phraseCaptions: ['Dire que tu viens d’arriver', 'Présenter ton service', 'Demander un lieu'],
+    },
+  },
   teamUpdate,
   {
-    id: 'job-interview' as const, title: 'Entretien d’embauche', kind: 'scenario', domain: 'Travail',
+    id: 'job-interview' as const, title: 'Entretien d’embauche', kind: 'scenario', domain: 'Travail', levels: ['B1', 'B2', 'C1'],
     detail: 'Présente ton parcours, illustre une compétence par un exemple et pose une question sur le poste.',
     objective: 'Présenter ton expérience et expliquer ta contribution à un projet.',
     opening: 'Thanks for coming in. Could you tell me a little about your professional background?',
@@ -84,7 +126,7 @@ export const professionalScenarios = [
     },
   },
   {
-    id: 'client-call' as const, title: 'Appel client', kind: 'scenario', domain: 'Travail',
+    id: 'client-call' as const, title: 'Appel client', kind: 'scenario', domain: 'Travail', levels: ['A2', 'B1', 'B2'],
     detail: 'Clarifie une demande, reformule le besoin et confirme la prochaine étape.',
     objective: 'Comprendre le besoin du client et convenir d’un suivi précis.',
     opening: 'Hi, thanks for taking my call. We need to make a few changes to our order. Can you help?',
@@ -95,11 +137,23 @@ export const professionalScenarios = [
       phraseCaptions: ['Demander des précisions', 'Vérifier ta compréhension', 'Confirmer une échéance'],
     },
   },
-] satisfies Activity[]
-
-export const lessons: Activity[] = [
   {
-    id: 'introductions', title: 'Se présenter', kind: 'lesson', domain: 'Premiers échanges',
+    id: 'contract-negotiation' as const, title: 'Négocier une proposition', kind: 'scenario', domain: 'Travail', levels: ['B2', 'C1'],
+    detail: 'Réponds aux réserves d’un partenaire et conclus sur les conditions d’un accord.',
+    objective: 'Argumenter avec tact, proposer une concession conditionnelle et récapituler.',
+    opening: 'The proposal is promising, but we’d need a shorter timeline. What flexibility do you have?',
+    phrases: ['I see where you’re coming from.', 'We could agree to that, provided that…', 'Shall we recap what we’ve agreed?'],
+    roleplay: {
+      coach: 'Play a business partner. Ask for a faster delivery, listen to conditions and negotiate a concrete trade-off. Ask the learner to summarise the agreement.',
+      steps: ['Préciser les contraintes', 'Offrir une concession conditionnelle', 'Récapituler l’accord'],
+      phraseCaptions: ['Reconnaître le point de vue', 'Poser une condition', 'Confirmer l’accord'],
+    },
+  },
+] satisfies Scenario[]
+
+export const lessons: Lesson[] = [
+  {
+    id: 'introductions', title: 'Se présenter', kind: 'lesson', level: 'A1', domain: 'Premiers échanges',
     detail: 'Présente-toi, puis apprends à relancer la conversation.',
     objective: 'Dire d’où tu viens et poser une question pour faire connaissance.',
     opening: 'Let’s introduce ourselves. You can start with “I’m…”',
@@ -108,7 +162,16 @@ export const lessons: Activity[] = [
     pronunciation: 'I work as a designer, and I live near the city centre.',
   },
   {
-    id: 'questions', title: 'Demander poliment avec « Would »', kind: 'lesson', domain: 'Conversation',
+    id: 'daily-routine', title: 'Décrire ta journée', kind: 'lesson', level: 'A1', domain: 'Présent simple',
+    detail: 'Parle de ta routine avec des verbes courants et des horaires simples.',
+    objective: 'Dire ce que tu fais le matin et poser une question sur la routine.',
+    opening: 'What time do you get up on weekdays?',
+    phrases: ['I get up at seven.', 'I go to work at nine.', 'What time do you have lunch?'],
+    prompts: ['Tell me when you get up and what you do next.', 'Ask me what I do in the evening.'],
+    pronunciation: 'I get up at seven and have breakfast at home.',
+  },
+  {
+    id: 'questions', title: 'Demander poliment avec « Would »', kind: 'lesson', level: 'A2', domain: 'Conversation',
     detail: 'Remplace les demandes directes par des formulations polies.',
     objective: 'Remplacer l’impératif direct par des tournures polies.',
     opening: 'How would you politely ask for a glass of tap water?',
@@ -117,7 +180,16 @@ export const lessons: Activity[] = [
     pronunciation: 'I’d like the salmon, please.',
   },
   {
-    id: 'past', title: 'Raconter au passé', kind: 'lesson', domain: 'Grammaire en contexte',
+    id: 'making-plans', title: 'Parler de tes projets', kind: 'lesson', level: 'A2', domain: 'Futur proche',
+    detail: 'Utilise « going to » pour parler de tes intentions et convenir d’un rendez-vous.',
+    objective: 'Présenter un projet et proposer un horaire.',
+    opening: 'What are you going to do this weekend?',
+    phrases: ['I’m going to visit a friend.', 'Are you free on Saturday?', 'How about meeting at ten?'],
+    prompts: ['Tell me what you are going to do this weekend.', 'Suggest a time and a place to meet.'],
+    pronunciation: 'I’m going to meet a friend at ten on Saturday.',
+  },
+  {
+    id: 'past', title: 'Raconter au passé', kind: 'lesson', level: 'B1', domain: 'Grammaire en contexte',
     detail: 'Raconte ce qui s’est passé et dans quel ordre.',
     objective: 'Raconter une expérience avec des verbes au passé et deux repères de temps.',
     opening: 'Let’s talk about something you did recently. Start with “Yesterday, I…”',
@@ -125,6 +197,59 @@ export const lessons: Activity[] = [
     prompts: ['Tell me what you did yesterday.', 'Add what happened next and how you felt.'],
     pronunciation: 'Last weekend, we went for a walk and made dinner together.',
   },
+  {
+    id: 'giving-opinions', title: 'Donner ton avis', kind: 'lesson', level: 'B1', domain: 'Argumentation',
+    detail: 'Exprime une préférence, explique ta raison et donne un exemple concret.',
+    objective: 'Défendre une préférence avec une raison et un exemple.',
+    opening: 'Do you prefer working from home or working in an office?',
+    phrases: ['In my opinion, it depends on the task.', 'The main reason is that…', 'For example, when I…'],
+    prompts: ['Tell me which option you prefer and why.', 'Give an example from your own experience.'],
+    pronunciation: 'I prefer working from home because I can focus better.',
+  },
+  {
+    id: 'defending-a-proposal', title: 'Défendre une proposition', kind: 'lesson', level: 'B2', domain: 'Argumentation',
+    detail: 'Explique un choix, anticipe une objection et réponds en reconnaissant le compromis.',
+    objective: 'Défendre une décision avec une preuve et répondre à une objection.',
+    opening: 'If our team could fund only one improvement this month, what would you recommend?',
+    phrases: ['The main advantage would be…', 'I can see the concern about cost.', 'Even so, the long-term benefits outweigh the cost.'],
+    prompts: ['Propose one improvement and support it with evidence.', 'Respond to my concern about cost or timing.'],
+    pronunciation: 'Even so, the long-term benefits outweigh the cost.',
+  },
+  {
+    id: 'finding-a-compromise', title: 'Trouver un compromis', kind: 'lesson', level: 'B2', domain: 'Négociation',
+    detail: 'Compare deux options et propose une concession avec « provided that ».',
+    objective: 'Proposer un compromis conditionnel et en confirmer les détails.',
+    opening: 'We need this by Friday, but I understand your team is busy. What could work for both of us?',
+    phrases: ['We could deliver part of it on Friday.', 'That could work, provided that…', 'Let me check that we agree on the dates.'],
+    prompts: ['Explain your constraint and suggest a compromise.', 'Confirm the dates and what each person will do.'],
+    pronunciation: 'That could work, provided that we agree on the dates today.',
+  },
+  {
+    id: 'nuanced-disagreement', title: 'Nuancer un désaccord', kind: 'lesson', level: 'C1', domain: 'Registre et nuance',
+    detail: 'Reconnais un argument, nuance ton désaccord et propose un autre point de vue.',
+    objective: 'Exprimer une réserve précise tout en gardant un ton constructif.',
+    opening: 'I think we should make the change immediately. Do you see things the same way?',
+    phrases: ['I take your point about the timing.', 'My main reservation is that…', 'A more cautious approach might be to…'],
+    prompts: ['Acknowledge my argument, then state a specific reservation.', 'Propose an alternative and explain what would make it preferable.'],
+    pronunciation: 'I take your point, but a more cautious approach might be preferable.',
+  },
+  {
+    id: 'synthesising-options', title: 'Synthétiser et recommander', kind: 'lesson', level: 'C1', domain: 'Synthèse',
+    detail: 'Résume deux options, distingue un fait d’une hypothèse et formule une recommandation nuancée.',
+    objective: 'Présenter une synthèse concise et préciser une condition de décision.',
+    opening: 'One option is cheaper, the other is faster, and our budget may change next month. How would you summarise the choice?',
+    phrases: ['The evidence suggests that…', 'What remains uncertain is…', 'On balance, I would recommend…'],
+    prompts: ['Summarise the trade-off and identify the uncertainty.', 'Recommend an option and say what could change your mind.'],
+    pronunciation: 'On balance, I would recommend waiting until the budget is confirmed.',
+  },
 ]
 
-export const activities: Activity[] = [free, ...everydayScenarios, ...professionalScenarios, ...lessons]
+export function lessonsForLevel(level: Level) {
+  return lessons.filter(lesson => lesson.level === level)
+}
+
+export function scenariosForLevel<T extends Scenario>(catalog: readonly T[], level: Level) {
+  return catalog.filter(scenario => scenario.levels.includes(level))
+}
+
+export const activities: Activity[] = [free, ...scenarios, ...professionalScenarios, ...lessons]

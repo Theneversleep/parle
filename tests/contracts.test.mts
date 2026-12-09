@@ -6,7 +6,7 @@ import { placementAnswers, sessionConfig } from '../lib/contracts.ts'
 import { voiceTranscript, type CodexVoiceFrame } from '../lib/live-voice.ts'
 import { readNdjson } from '../lib/ndjson.ts'
 import { coachTextPrefix } from '../lib/coach-reply.ts'
-import { activities, professionalScenarios } from '../lib/catalog.ts'
+import { activities, levels, lessonsForLevel, professionalScenarios, scenarios, scenariosForLevel, type Scenario } from '../lib/catalog.ts'
 
 test('reducing retention drops the data excluded by the new setting', () => {
   const full = {
@@ -77,6 +77,19 @@ test('professional scenes have distinct IDs and give the coach a role and level'
     assert.ok(instructions.includes('CEFR B2'))
     assert.ok(instructions.includes(scene.opening))
     assert.ok(instructions.includes(scene.roleplay.coach))
+  }
+})
+
+test('every CEFR level offers guided lessons, pronunciation and both types of role-play', () => {
+  for (const level of levels) {
+    const lessons = lessonsForLevel(level)
+    assert.equal(lessons.length, 2)
+    assert.ok(lessons.every(lesson => lesson.level === level && lesson.pronunciation && lesson.prompts.length === 2))
+    for (const catalog of [scenarios, professionalScenarios]) {
+      const available = scenariosForLevel<Scenario>(catalog, level)
+      assert.ok(available.length > 0)
+      assert.ok(available.every(scene => scene.levels.includes(level)))
+    }
   }
 })
 

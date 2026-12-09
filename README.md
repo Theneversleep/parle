@@ -1,6 +1,6 @@
 # Parlé
 
-Parlé est un atelier web personnel pour pratiquer l’anglais au micro ou au clavier. Il propose la conversation libre, des jeux de rôle, des leçons guidées, un diagnostic de niveau et un carnet de révision. Le parcours **Anglais professionnel** est accessible depuis l’accueil et les jeux de rôle. Il propose un point d’équipe, un entretien d’embauche et un appel client.
+Parlé est un atelier web personnel pour pratiquer l’anglais au micro ou au clavier. Le parcours CECRL propose deux leçons guidées par niveau, d’A1 à C1. Le même sélecteur organise les scènes du quotidien, l’anglais professionnel et les phrases de prononciation. Le niveau du diagnostic ouvre directement le parcours correspondant. « Utiliser ce niveau » enregistre ton choix pour les prochaines visites.
 
 ## Lancer l’atelier
 

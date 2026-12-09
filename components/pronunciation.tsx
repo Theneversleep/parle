@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { listenOnce, speakPhrase } from '../lib/browser-speech'
-import { lessons } from '../lib/catalog'
+import { lessonsForLevel, type Level } from '../lib/catalog'
 import { responseError } from '../lib/realtime'
+import { LevelPicker } from './level-picker'
 import { field, Icon, Listen, note, Page, PageHeader, primary, secondary, sheet } from './ui'
 
 type Word = { Word: string; PronunciationAssessment?: { AccuracyScore: number; ErrorType?: string } }
@@ -20,8 +21,15 @@ function recognizedWords(phrase: string, transcript: string) {
   })
 }
 
-export function Pronunciation({ enabled, browserVoice, first }: { enabled: boolean; browserVoice: boolean; first: string }) {
-  const [selected, setSelected] = useState(first)
+export function Pronunciation({ enabled, browserVoice, first, level, onLevelChange }: {
+  enabled: boolean
+  browserVoice: boolean
+  first: string | null
+  level: Level
+  onLevelChange: (level: Level) => void
+}) {
+  const lessons = lessonsForLevel(level)
+  const [selected, setSelected] = useState(() => lessons.find(lesson => lesson.id === first)?.id ?? lessons[0].id)
   const [stage, setStage] = useState<'idle' | 'loading' | 'listening'>('idle')
   const [error, setError] = useState<string | null>(null)
   const [scores, setScores] = useState<Scores | null>(null)
@@ -29,7 +37,7 @@ export function Pronunciation({ enabled, browserVoice, first }: { enabled: boole
   const cleanup = useRef<(() => void) | null>(null)
   const alive = useRef(true)
   const attempt = useRef(0)
-  const phrase = (lessons.find(lesson => lesson.id === selected) ?? lessons[0]).pronunciation!
+  const phrase = (lessons.find(lesson => lesson.id === selected) ?? lessons[0]).pronunciation
   useEffect(() => {
     alive.current = true
     const release = () => { cleanup.current?.(); window.speechSynthesis?.cancel() }
@@ -135,8 +143,16 @@ export function Pronunciation({ enabled, browserVoice, first }: { enabled: boole
   const currentIndex = lessons.findIndex(lesson => lesson.id === selected)
   const matches = transcript ? recognizedWords(phrase, transcript) : []
   return <Page narrow>
-    <PageHeader overline={`Atelier vocal · Série ${currentIndex + 1}/${lessons.length}`} title="Écouter et répéter"
+    <PageHeader overline={`Prononciation · Niveau ${level} · ${currentIndex + 1}/${lessons.length}`} title="Écouter et répéter"
       action={<span className="inline-flex items-center gap-xs rounded-full bg-mint px-md py-xs text-label-sm text-light-on-tertiary-container"><Icon name="mic" size={16} /> À toi</span>} />
+    <div className="flex flex-col gap-md">
+      <LevelPicker value={level} onChange={onLevelChange} disabled={stage !== 'idle'} />
+      <label className="inline-flex flex-wrap items-center gap-sm text-label-sm text-light-on-surface-variant">
+        Phrase de la leçon <select value={selected} className={field} disabled={stage !== 'idle'} onChange={event => { setSelected(event.target.value); setScores(null); setTranscript(''); setError(null) }}>
+          {lessons.map(lesson => <option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}
+        </select>
+      </label>
+    </div>
     <section aria-label="Phrase modèle" className={`${sheet} flex flex-col gap-md lg:p-xl`}>
       <div className="flex flex-wrap items-center justify-between gap-sm">
         <span className="rounded-full bg-soft-blue px-md py-xs text-label-sm text-primary">Modèle du coach</span>
@@ -176,10 +192,5 @@ export function Pronunciation({ enabled, browserVoice, first }: { enabled: boole
       )}</ul>
       <p className="text-body-md text-light-on-surface-variant">La dictée a entendu « <span lang="en">{transcript}</span> ».</p>
     </section>}
-    <label className="inline-flex flex-wrap items-center gap-sm text-label-sm text-light-on-surface-variant">
-      Phrase de la leçon <select value={selected} className={field} disabled={stage !== 'idle'} onChange={event => { setSelected(event.target.value); setScores(null); setTranscript(''); setError(null) }}>
-        {lessons.map(lesson => <option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}
-      </select>
-    </label>
   </Page>
 }

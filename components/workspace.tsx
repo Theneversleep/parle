@@ -2,31 +2,44 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { browserSpeechAvailable } from '../lib/browser-speech'
-import { free, levelLabels, levels, lessons, professionalScenarios, scenarios, type Activity, type Level } from '../lib/catalog'
+import { free, levelLabels, levels, lessonsForLevel, professionalScenarios, scenarios, scenariosForLevel, type Activity, type Level } from '../lib/catalog'
 import { coachSpeed } from '../lib/contracts'
-import { artwork } from '../lib/stitch-artwork'
 import { emptyProfile, localDate, readProfile, rememberSession, retainProfile, storageKey, type Correction, type Retention, type SessionRecord } from '../lib/profile'
 import { Home } from './home'
+import { LearningPath, type PracticeDestination } from './learning-path'
 import { Placement } from './placement'
 import { Pronunciation } from './pronunciation'
+import { ScenarioCatalog } from './scenario-catalog'
 import { PracticeSession } from './session'
 import { Brand, Empty, field, Icon, Listen, note, Page, PageHeader, primary, secondary, sheet } from './ui'
 
-type View = 'home' | 'session' | 'scenarios' | 'professional' | 'lessons' | 'pronunciation' | 'placement' | 'revision' | 'settings'
+type View = 'home' | 'path' | 'session' | 'scenarios' | 'professional' | 'pronunciation' | 'placement' | 'revision' | 'settings'
+type Session = { activity: Activity; level: Level; back: 'home' | 'path' | 'scenarios' | 'professional' }
+
+const returnLabels: Record<Session['back'], string> = {
+  home: 'Retour à l’atelier', path: 'Retour au parcours', scenarios: 'Retour aux scènes', professional: 'Retour aux scènes professionnelles',
+}
 
 const navigation = [
-  { id: 'home', title: 'Atelier', icon: 'home' },
-  { id: 'session', title: 'Session en direct', icon: 'graphic_eq' },
-  { id: 'scenarios', title: 'Jeux de rôle', icon: 'theater_comedy' },
-  { id: 'lessons', title: 'Leçons', icon: 'menu_book' },
-  { id: 'pronunciation', title: 'Prononciation', icon: 'record_voice_over' },
-  { id: 'placement', title: 'Diagnostic', icon: 'fact_check' },
-  { id: 'revision', title: 'Révision', icon: 'bookmarks' },
-  { id: 'settings', title: 'Réglages', icon: 'tune' },
-] as const
+  { title: '', items: [{ id: 'home', title: 'Atelier', icon: 'home' }] },
+  { title: 'Apprendre', items: [
+    { id: 'path', title: 'Parcours', icon: 'menu_book' },
+    { id: 'placement', title: 'Diagnostic', icon: 'fact_check' },
+  ] },
+  { title: 'Pratiquer', items: [
+    { id: 'session', title: 'Session en direct', icon: 'graphic_eq' },
+    { id: 'scenarios', title: 'Jeux de rôle', icon: 'theater_comedy' },
+    { id: 'professional', title: 'Anglais professionnel', icon: 'work' },
+    { id: 'pronunciation', title: 'Prononciation', icon: 'record_voice_over' },
+  ] },
+  { title: 'Mon suivi', items: [
+    { id: 'revision', title: 'Révision', icon: 'bookmarks' },
+    { id: 'settings', title: 'Réglages', icon: 'tune' },
+  ] },
+] satisfies { title: string; items: { id: View; title: string; icon: string }[] }[]
 const quickLinks = [
-  ['home', 'Atelier', 'home'], ['scenarios', 'Scènes', 'theater_comedy'],
-  ['lessons', 'Leçons', 'menu_book'], ['revision', 'Révision', 'bookmarks'],
+  ['home', 'Atelier', 'home'], ['path', 'Parcours', 'menu_book'],
+  ['scenarios', 'Scènes', 'theater_comedy'], ['revision', 'Révision', 'bookmarks'],
 ] as const
 
 const retentionOptions: { value: Retention; label: string; detail: string }[] = [
@@ -37,78 +50,11 @@ const retentionOptions: { value: Retention; label: string; detail: string }[] = 
 
 const dateFormat = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
 
-const scenarioMeta = [
-  { tone: 'bg-mint text-light-on-tertiary-container', level: 'A2–B1', duration: '6 min', image: artwork.restaurant, alt: 'Table de bistrot calme' },
-  { tone: 'bg-soft-lilac text-light-on-secondary-container', level: 'A2–B1', duration: '5 min', image: artwork.travel, alt: 'Réception d’hôtel calme' },
-  { tone: 'bg-soft-butter text-light-on-warning-container', level: 'B1–B2', duration: '8 min', image: artwork.interview, alt: 'Table de studio avec carnet' },
-]
-
-function ScenarioCards({ start, openProfessional }: { start: (activity: Activity) => void; openProfessional: () => void }) {
-  return <Page>
-    <div className="flex flex-col gap-xs">
-      <PageHeader overline="Mises en situation" title="Jeux de rôle"
-        action={<button type="button" className={secondary} onClick={openProfessional}><Icon name="work" className="text-primary" /> Anglais professionnel</button>} />
-      <p className="max-w-2xl text-body-lg text-light-on-surface-variant">Choisis une scène pour pratiquer à l’oral ou au clavier avec objectif et bibliothèque de phrases.</p>
-    </div>
-    <section className="grid grid-cols-1 items-stretch gap-lg md:grid-cols-3" aria-label="Liste des scénarios">
-      {scenarios.map((activity, index) => {
-        const { tone, image, level, duration, alt } = scenarioMeta[index]
-        return <article className="flex h-full flex-col justify-between overflow-hidden rounded-xl border border-line bg-light-surface" key={activity.id}>
-          <div className="flex flex-col">
-            <img src={image} alt={alt} className="h-44 w-full object-cover" />
-            <div className="flex flex-col gap-sm p-lg">
-              <span className={`self-start rounded-full px-sm py-xs text-label-sm ${tone}`}>{level} · {duration}</span>
-              <h2 className="font-headline text-headline-sm">{activity.title}</h2>
-              <p className="text-body-md text-light-on-surface-variant">{activity.detail}</p>
-            </div>
-          </div>
-          <div className="px-lg pb-lg"><button className={`${index === 0 ? primary : 'inline-flex min-h-[44px] items-center justify-center rounded-full bg-soft-blue px-md py-sm text-label-lg text-primary hover:bg-primary hover:text-white'} w-full`} onClick={() => start(activity)}>Démarrer la scène</button></div>
-        </article>
-      })}
-    </section>
-  </Page>
-}
-
-const professionalCardStyles = {
-  interview: { icon: 'groups', tone: 'bg-soft-butter text-light-on-warning-container', level: 'A2–B2' },
-  'job-interview': { icon: 'badge', tone: 'bg-soft-lilac text-light-on-secondary-container', level: 'B1–C1' },
-  'client-call': { icon: 'call', tone: 'bg-mint text-light-on-tertiary-container', level: 'A2–B2' },
-}
-
-function ProfessionalCards({ start, back }: { start: (activity: Activity) => void; back: () => void }) {
-  return <Page>
-    <div className="flex flex-col gap-xs">
-      <PageHeader overline="Mises en situation" title="Anglais professionnel"
-        action={<button type="button" className={secondary} onClick={back}><Icon name="arrow_back" size={16} /> Jeux de rôle</button>} />
-      <p className="max-w-2xl text-body-lg text-light-on-surface-variant">Pratique les échanges au travail avec le coach, au micro ou au clavier.</p>
-    </div>
-    <section className="grid grid-cols-1 items-stretch gap-lg md:grid-cols-3" aria-label="Scénarios professionnels">
-      {professionalScenarios.map(activity => {
-        const { icon, tone, level } = professionalCardStyles[activity.id]
-        return <article key={activity.id} className={`${sheet} flex h-full flex-col justify-between gap-lg`}>
-          <div className="flex flex-col gap-md">
-            <div className="flex flex-wrap items-center justify-between gap-sm">
-              <span className={`flex h-12 w-12 items-center justify-center rounded ${tone}`}><Icon name={icon} size={24} /></span>
-              <span className="rounded-full bg-light-surface-container-low px-sm py-xs text-label-sm text-light-on-surface-variant">{level}</span>
-            </div>
-            <div className="flex flex-col gap-xs">
-              <h2 className="font-headline text-headline-sm">{activity.title}</h2>
-              <p className="text-body-md text-light-on-surface-variant">{activity.detail}</p>
-            </div>
-          </div>
-          <button type="button" className={secondary} aria-label={`Démarrer la scène « ${activity.title} »`} onClick={() => start(activity)}>Démarrer la scène <Icon name="arrow_forward" className="text-primary" /></button>
-        </article>
-      })}
-    </section>
-  </Page>
-}
-
 export function Workspace() {
   const [view, setView] = useState<View>('home')
-  const [activity, setActivity] = useState<Activity>(free)
-  const [scenarioReturn, setScenarioReturn] = useState<'scenarios' | 'professional'>('scenarios')
-  const [lesson, setLesson] = useState<Activity>(lessons[1])
-  const [pronLesson, setPronLesson] = useState(lessons[1].id)
+  const [session, setSession] = useState<Session>({ activity: free, level: 'A1', back: 'home' })
+  const [catalogLevel, setCatalogLevel] = useState<Level | null>(null)
+  const [pronLesson, setPronLesson] = useState<string | null>(null)
   const [profile, setProfile] = useState(emptyProfile)
   const [localReady, setLocalReady] = useState(false)
   const [storageError, setStorageError] = useState(false)
@@ -119,6 +65,7 @@ export function Workspace() {
   const [retentionChoice, setRetentionChoice] = useState<Retention | null>(null)
   const [viewedHistory, setViewedHistory] = useState<string | null>(null)
   const coach = !providers ? 'loading' : providers.codex ? 'codex' : providers.openAI ? 'realtime' : 'unavailable'
+  const selectedLevel = catalogLevel ?? profile.level ?? 'A1'
 
   useEffect(() => {
     try { setProfile(readProfile(localStorage.getItem(storageKey))) } catch { setStorageError(true) }
@@ -164,7 +111,10 @@ export function Workspace() {
       ? previous : { ...previous, days: [...previous.days, day] })
   }, [])
 
-  const saveLevel = (level: Level) => setProfile(previous => ({ ...previous, level }))
+  function saveLevel(level: Level) {
+    setProfile(previous => ({ ...previous, level }))
+    setCatalogLevel(null)
+  }
   const completeLesson = (id: string) => setProfile(previous => previous.retention === 'level' || previous.completed.includes(id)
     ? previous : { ...previous, completed: [...previous.completed, id] })
 
@@ -176,14 +126,14 @@ export function Workspace() {
     window.scrollTo({ top: 0 })
   }
 
-  function start(next: Activity) {
-    setScenarioReturn(view === 'professional' ? 'professional' : 'scenarios')
-    setActivity(next)
+  function start(activity: Activity, back: Session['back'] = 'home', level = selectedLevel) {
+    setSession({ activity, level, back })
     navigate('session')
   }
 
   function chooseNav(next: View) {
     if (next === 'session') start(free)
+    else if (next === 'pronunciation') openPronunciation()
     else navigate(next)
   }
 
@@ -194,45 +144,50 @@ export function Workspace() {
     else setProfile(previous => retainProfile(previous, next))
   }
 
-  function openPronunciation(item?: Activity) {
-    if (item?.kind === 'lesson') setPronLesson(item.id)
+  function openPronunciation(lessonId: string | null = null) {
+    setPronLesson(lessonId)
     navigate('pronunciation')
   }
 
+  function openPractice(next: PracticeDestination) {
+    if (next === 'session') start(free, 'path')
+    else chooseNav(next)
+  }
+
   const currentHistory = profile.history.find(record => record.id === viewedHistory)
-  const lessonView = view === 'lessons' || (view === 'session' && activity.kind === 'lesson')
-  const scenarioView = view === 'professional' || (view === 'session' && activity.kind === 'scenario')
-  const mobileCurrent = lessonView ? 'lessons' : scenarioView ? 'scenarios' : view
-  const railLabel = view === 'scenarios' ? `${scenarios.length} scènes prêtes`
-    : view === 'professional' ? `${professionalScenarios.length} scènes professionnelles`
-    : view === 'revision' ? `${profile.corrections.length} expressions retenues`
-      : view === 'settings' ? 'Apprenant unique' : `Niveau actuel · ${profile.level ?? 'À évaluer'}`
+  const currentNav = view === 'session' && session.back !== 'home' ? session.back : view
+  const mobileCurrent = currentNav === 'professional' ? 'scenarios' : currentNav === 'pronunciation' ? 'path' : currentNav
 
   let screen: ReactNode
   switch (view) {
-    case 'session':
-    case 'lessons': {
-      const current = view === 'lessons' ? lesson : activity
-      screen = <PracticeSession key={current.id} activity={current} level={profile.level ?? 'A2'} coach={coach} onCheckCoach={checkCoach}
+    case 'session': {
+      const { activity: current, level, back } = session
+      screen = <PracticeSession key={`${current.id}-${level}`} activity={current} level={level} coach={coach} onCheckCoach={checkCoach}
         saveHistory={profile.retention === 'full'} saveCorrections={profile.retention !== 'level'} onCorrection={saveCorrection}
         onRecord={saveSession} onPractice={savePractice} onComplete={completeLesson}
-        onExit={() => navigate(current.kind === 'scenario' ? scenarioReturn : view === 'lessons' ? 'home' : current.kind === 'lesson' ? 'lessons' : 'home')}
-        onPronunciation={openPronunciation}
-        onRestaurant={() => start(scenarios[0])}
-        lessonOptions={current.kind === 'lesson' ? { all: lessons, select: next => { setLesson(next); if (view === 'session') start(next) } } : undefined} />
+        onExit={() => navigate(back)} exitLabel={returnLabels[back]}
+        onPronunciation={() => { setCatalogLevel(level); openPronunciation(current.id) }}
+        onBrowseScenarios={() => { setCatalogLevel(level); navigate('scenarios') }}
+        lessonOptions={current.kind === 'lesson' ? { all: lessonsForLevel(level), select: next => start(next, back, level) } : undefined} />
       break
     }
+    case 'path':
+      screen = <LearningPath level={selectedLevel} savedLevel={profile.level} completed={profile.completed} onLevelChange={setCatalogLevel}
+        onSaveLevel={saveLevel} onLesson={lesson => start(lesson, 'path', lesson.level)}
+        onPractice={openPractice} onDiagnostic={() => navigate('placement')} />
+      break
     case 'placement':
-      screen = <Placement live={coach === 'codex' || coach === 'realtime'} browserVoice={coach === 'codex'} onLevel={saveLevel} onReturn={() => navigate('home')} onLessons={() => navigate('lessons')} />
+      screen = <Placement live={coach === 'codex' || coach === 'realtime'} browserVoice={coach === 'codex'} onLevel={level => { saveLevel(level); navigate('path') }} />
       break
     case 'scenarios':
-      screen = <ScenarioCards start={start} openProfessional={() => navigate('professional')} />
-      break
     case 'professional':
-      screen = <ProfessionalCards start={start} back={() => navigate('scenarios')} />
+      screen = <ScenarioCatalog level={selectedLevel} onLevelChange={setCatalogLevel} professional={view === 'professional'}
+        onStart={scene => start(scene, view)} onSwitch={() => navigate(view === 'professional' ? 'scenarios' : 'professional')} />
       break
     case 'pronunciation':
-      screen = <Pronunciation key={pronLesson} enabled={coach !== 'codex' && Boolean(providers?.pronunciation)} browserVoice={browserVoice && (coach === 'codex' || !providers?.pronunciation)} first={pronLesson} />
+      screen = <Pronunciation key={`${selectedLevel}-${pronLesson ?? ''}`} level={selectedLevel}
+        onLevelChange={level => { setPronLesson(null); setCatalogLevel(level) }}
+        enabled={coach !== 'codex' && Boolean(providers?.pronunciation)} browserVoice={browserVoice && (coach === 'codex' || !providers?.pronunciation)} first={pronLesson} />
       break
     case 'revision':
       screen = <Page narrow>
@@ -309,31 +264,35 @@ export function Workspace() {
         </details>
       </Page>
       break
-    default:
-      screen = <Home profile={profile} coachStatus={coach === 'realtime' || coach === 'codex' ? 'available' : coach} onView={navigate} onSpeak={() => start(free)} onRestaurant={() => start(scenarios[0])} />
+    default: {
+      const scene = scenariosForLevel(scenarios, selectedLevel)[0]
+      screen = <Home profile={profile} level={selectedLevel} scene={scene}
+        coachStatus={coach === 'realtime' || coach === 'codex' ? 'available' : coach}
+        onView={chooseNav} onSpeak={() => start(free)} onScenario={() => start(scene, 'scenarios')} />
+    }
   }
 
   return <div className="min-viewport flex flex-col lg:grid lg:grid-cols-[232px_minmax(0,1fr)]">
     <a className="sr-only z-50 rounded bg-primary p-sm text-white focus:not-sr-only focus:absolute focus:left-sm focus:top-sm" href="#main">Aller au contenu</a>
-    <aside className="sticky top-0 hidden h-screen flex-col justify-between border-r border-line bg-light-surface px-md py-lg lg:flex">
-      <div className="flex flex-col gap-xl">
+    <aside className="sticky top-0 hidden h-screen flex-col gap-md border-r border-line bg-light-surface px-md py-lg lg:flex">
+      <div className="flex min-h-0 flex-1 flex-col gap-lg">
         <button className="flex items-center gap-sm rounded px-sm py-xs" onClick={() => navigate('home')} aria-label="Parlé, accueil"><Brand /></button>
-        <nav className="flex flex-col gap-xs" aria-label="Navigation principale">
-          {navigation.map(({ id, title, icon }) => {
-            const active = id === (lessonView ? 'lessons' : view === 'professional' ? 'scenarios' : view)
-            return <div className="contents" key={id}>
-              {id === 'revision' && <div role="separator" className="my-sm border-t border-line" />}
-              <button type="button" aria-current={active ? 'page' : undefined}
+        <nav className="flex min-h-0 flex-col gap-md overflow-y-auto" aria-label="Navigation principale">
+          {navigation.map(group => <div key={group.title} className="flex flex-col gap-xs" role={group.title ? 'group' : undefined} aria-label={group.title || undefined}>
+            {group.title && <span className="px-sm text-label-sm text-light-on-surface-variant" aria-hidden="true">{group.title}</span>}
+            {group.items.map(({ id, title, icon }) => {
+              const active = id === currentNav
+              return <button key={id} type="button" aria-current={active ? 'page' : undefined}
                 className={`flex w-full items-center gap-sm rounded-full px-md py-sm text-left text-label-lg ${active ? 'bg-soft-blue text-primary' : 'text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface'}`} onClick={() => chooseNav(id)}>
                 <Icon name={icon} /><span className="flex-1">{title}</span>
                 {id === 'revision' && profile.corrections.length > 0 && <span className="rounded-full bg-soft-blue px-sm py-xs text-label-sm tabular-nums text-primary">{profile.corrections.length}</span>}
               </button>
-            </div>
-          })}
+            })}
+          </div>)}
         </nav>
       </div>
-      <button className="flex flex-col items-start gap-xs border-t border-line px-sm pt-md text-label-sm" onClick={() => navigate(profile.level ? 'settings' : 'placement')}>
-        <span>{railLabel}</span>
+      <button className="flex shrink-0 flex-col items-start gap-xs border-t border-line px-sm pt-md text-label-sm" onClick={() => navigate(profile.level ? 'path' : 'placement')}>
+        <span>Niveau actuel · {profile.level ?? 'À évaluer'}</span>
         {view === 'home' && <span className="text-light-on-surface-variant">{coach === 'codex' ? 'Codex connecté' : coach === 'realtime' ? 'Micro prêt' : coach === 'loading' ? 'Connexion au coach…' : 'Coach indisponible'}</span>}
       </button>
     </aside>
@@ -341,7 +300,7 @@ export function Workspace() {
       {storageError && <p className={note} role="status">Le navigateur ne peut pas sauvegarder les données de cet atelier.</p>}
       {screen}
     </main>
-    <div className={`sticky bottom-0 z-30 lg:hidden ${view === 'session' || view === 'lessons' ? 'mx-auto w-full max-w-[390px] border-x border-line' : ''}`}>
+    <div className={`sticky bottom-0 z-30 lg:hidden ${view === 'session' ? 'mx-auto w-full max-w-[390px] border-x border-line' : ''}`}>
     <nav className="grid grid-cols-4 gap-xs border-t border-line bg-light-surface px-sm py-xs" aria-label="Navigation mobile">
       {quickLinks.map(([id, title, icon]) => <button type="button" aria-current={mobileCurrent === id ? 'page' : undefined} key={id} onClick={() => navigate(id)}
         className={`flex min-h-[44px] flex-col items-center justify-center gap-xs rounded ${mobileCurrent === id ? 'bg-soft-blue text-primary' : 'text-light-on-surface-variant'}`}>

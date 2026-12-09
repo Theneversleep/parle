@@ -25,9 +25,10 @@ type Props = {
   onRecord: (record: SessionRecord) => void
   onComplete: (lesson: string) => void
   onPractice: () => void
-  onRestaurant: () => void
+  onBrowseScenarios: () => void
   lessonOptions?: { all: Activity[]; select: (activity: Activity) => void }
   onExit: () => void
+  exitLabel: string
   onPronunciation: (activity: Activity) => void
 }
 
@@ -72,7 +73,7 @@ function ActivityContext({ activity, turns, onPronunciation, onInsert, lessonOpt
 }
 
 export function PracticeSession(props: Props) {
-  const { activity, level, coach, onCheckCoach, saveCorrections, saveHistory, onCorrection, onRecord, onComplete, onExit, onPronunciation, onPractice, onRestaurant, lessonOptions } = props
+  const { activity, level, coach, onCheckCoach, saveCorrections, saveHistory, onCorrection, onRecord, onComplete, onExit, exitLabel, onPronunciation, onPractice, onBrowseScenarios, lessonOptions } = props
   const codex = coach === 'codex'
   const liveAvailable = codex || coach === 'realtime'
   const [service, setService] = useState<'live' | 'codex' | null>(null)
@@ -288,7 +289,8 @@ export function PracticeSession(props: Props) {
 
   const context = activity.kind !== 'free'
   const lesson = activity.kind === 'lesson'
-  const title = lesson ? `Leçon guidée · ${level}` : activity.kind === 'scenario' ? `Jeu de rôle · ${activity.title}` : activity.title
+  const sessionType = lesson ? 'Leçon guidée' : context ? 'Jeu de rôle' : 'Session en direct'
+  const title = `${lesson ? sessionType : activity.title} · ${level}`
   const voiceLabel = ended ? 'Séance terminée' : coach === 'loading' ? 'Vérification du coach…'
     : coach === 'unavailable' ? 'Coach indisponible'
     : connection.mode === 'voice' ? `${labels[connection.signal]} · Micro actif` : connection.signal === 'idle' || connection.signal === 'ready' ? 'Micro coupé' : labels[connection.signal]
@@ -307,8 +309,8 @@ export function PracticeSession(props: Props) {
     <div className="flex min-h-0 min-w-0 flex-col bg-light-background lg:gap-md lg:px-lg lg:pb-md lg:pt-lg">
       <header className="flex items-center justify-between gap-sm border-b border-line bg-light-surface px-md py-sm lg:hidden">
         <div className="flex min-w-0 items-center gap-sm">
-          <button type="button" className={`${secondary} h-[44px] w-[44px] shrink-0 !p-0`} aria-label="Retour à l’atelier" onClick={onExit}><Icon name="arrow_back" size={20} /></button>
-          <div className="flex min-w-0 flex-col"><span className="text-label-sm text-light-on-surface-variant">{lesson ? 'Leçon guidée' : context ? 'Jeu de rôle' : 'Session en direct'}</span><h1 className="font-headline text-headline-sm">{activity.title}</h1></div>
+          <button type="button" className={`${secondary} h-[44px] w-[44px] shrink-0 !p-0`} aria-label={exitLabel} onClick={onExit}><Icon name="arrow_back" size={20} /></button>
+          <div className="flex min-w-0 flex-col"><span className="text-label-sm text-light-on-surface-variant">{sessionType} · {level}</span><h1 className="font-headline text-headline-sm">{activity.title}</h1></div>
         </div>
         {context && <button type="button" aria-expanded={mobileContext} aria-controls="mobile-phrases"
           className="inline-flex min-h-[44px] shrink-0 items-center gap-xs rounded-full bg-soft-blue px-md text-label-sm text-primary" onClick={() => setMobileContext(!mobileContext)}><Icon name="menu_book" size={16} /> Phrases</button>}
@@ -328,7 +330,7 @@ export function PracticeSession(props: Props) {
           </div>
           {lesson ? <span className="inline-flex items-center gap-xs rounded-full bg-pressed px-md py-xs text-label-sm"><Icon name={statusIcon} size={16} /> {voiceLabel}</span>
             : <Icon name={statusIcon} className="lg:hidden" />}
-          {!lesson && <button type="button" onClick={onExit} className="hidden min-h-[40px] items-center gap-xs rounded-full bg-pressed px-md py-xs text-label-sm hover:bg-charcoal focus-visible:outline-white lg:inline-flex">{context ? 'Changer de scène' : 'Retour à l’atelier'}</button>}
+          <button type="button" onClick={onExit} className="hidden min-h-[40px] items-center gap-xs rounded-full bg-pressed px-md py-xs text-label-sm hover:bg-charcoal focus-visible:outline-white lg:inline-flex">{exitLabel}</button>
         </header>
       </div>
 
@@ -388,7 +390,7 @@ export function PracticeSession(props: Props) {
       <footer className="sticky bottom-[53px] z-20 mx-auto w-full max-w-3xl border-t border-line bg-light-surface p-sm lg:bottom-0 lg:rounded-xl lg:border lg:p-md">
         {ended ? <div className="flex flex-wrap items-center justify-between gap-sm">
           <div><strong>{lesson && turns >= 3 ? 'Leçon terminée' : 'Séance terminée'}</strong><p className="text-body-md text-light-on-surface-variant">Tu as répondu {turns} fois.</p></div>
-          <button className={primary} onClick={onExit}>Revenir à l’atelier</button>
+          <button className={primary} onClick={onExit}>{exitLabel}</button>
         </div> : <form onSubmit={submit} className="flex flex-col gap-sm">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-sm lg:flex lg:flex-wrap">
             <div role="group" aria-label="Mode de saisie" className="inline-flex w-fit items-center gap-xs rounded-full border border-line bg-light-background p-xs">
@@ -416,7 +418,7 @@ export function PracticeSession(props: Props) {
     </div>
     {context && <aside aria-label={lesson ? 'Programme de la leçon' : 'Bibliothèque contextuelle'} className="hidden min-h-0 flex-col justify-between overflow-y-auto border-l border-line bg-light-surface px-lg py-lg lg:flex">
       <div className="flex flex-col gap-xl"><ActivityContext {...contextProps} /></div>
-      {lesson && <button className="mt-lg inline-flex min-h-[44px] items-center justify-center rounded-full bg-soft-blue px-md py-sm text-label-lg text-primary hover:bg-primary hover:text-white" onClick={onRestaurant}>Pratiquer au restaurant</button>}
+      {lesson && <button className="mt-lg inline-flex min-h-[44px] items-center justify-center rounded-full bg-soft-blue px-md py-sm text-label-lg text-primary hover:bg-primary hover:text-white" onClick={onBrowseScenarios}>Voir les jeux de rôle {level}</button>}
     </aside>}
   </section>
 }

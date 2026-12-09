@@ -1,7 +1,7 @@
 'use client'
 
 import { practiceStreak, type Profile } from '../lib/profile'
-import { lessons } from '../lib/catalog'
+import { lessonsForLevel, type Level, type Scenario } from '../lib/catalog'
 import { Icon, Page, PageHeader, secondary } from './ui'
 import { artwork } from '../lib/stitch-artwork'
 
@@ -9,25 +9,28 @@ const dateLabel = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', month: 'lo
 
 const exercises = [
   { icon: 'theater_comedy', tone: 'bg-mint text-light-on-tertiary-container', title: 'Jeux de rôle',
-    description: 'Scènes du quotidien guidées avec objectif et formulations utiles en direct.', cta: 'Explorer 3 scènes', view: 'scenarios' },
-  { icon: 'menu_book', tone: 'bg-soft-lilac text-light-on-secondary-container', title: 'Leçons',
-    description: 'Notions ciblées de grammaire parlée et mises en pratique immédiates.', cta: 'Continuer', view: 'lessons' },
+    description: 'Mets ton anglais en pratique dans des situations du quotidien.', cta: 'Voir les scènes', view: 'scenarios' },
+  { icon: 'menu_book', tone: 'bg-soft-lilac text-light-on-secondary-container', title: 'Parcours d’anglais',
+    description: 'Avance avec des leçons guidées et des objectifs pour chaque niveau.', cta: 'Ouvrir le parcours', view: 'path' },
   { icon: 'record_voice_over', tone: 'bg-soft-blue text-primary', title: 'Prononciation',
     description: 'Écouter, répéter et comparer tes mots à la phrase modèle.', cta: 'Lancer l’atelier vocal', view: 'pronunciation' },
 ] as const
 
-type HomeView = 'placement' | 'scenarios' | 'professional' | 'lessons' | 'pronunciation' | 'revision' | 'settings'
+type HomeView = 'placement' | 'scenarios' | 'professional' | 'path' | 'pronunciation' | 'revision' | 'settings'
 
-export function Home({ profile, coachStatus, onView, onSpeak, onRestaurant }: {
+export function Home({ profile, level, scene, coachStatus, onView, onSpeak, onScenario }: {
   profile: Profile
+  level: Level
+  scene: Scenario
   coachStatus: 'available' | 'unavailable' | 'loading'
   onView: (view: HomeView) => void
   onSpeak: () => void
-  onRestaurant: () => void
+  onScenario: () => void
 }) {
   const date = dateLabel.format(new Date())
   const streak = practiceStreak(profile.days)
-  const completed = profile.completed.length
+  const lessons = lessonsForLevel(level)
+  const completed = lessons.filter(lesson => profile.completed.includes(lesson.id)).length
   const percentage = Math.round(completed / lessons.length * 100)
   const count = profile.corrections.length
   return <Page>
@@ -39,10 +42,10 @@ export function Home({ profile, coachStatus, onView, onSpeak, onRestaurant }: {
         <div className="flex flex-col gap-md">
           <span className="inline-flex items-center gap-xs self-start rounded-full bg-pressed px-md py-xs text-label-sm"><Icon name="graphic_eq" size={16} /> {coachStatus === 'available' ? 'Coach IA en direct' : coachStatus === 'loading' ? 'Vérification du coach…' : 'Coach indisponible'}</span>
           <h2 className="font-headline text-headline-md text-light-on-primary">Pratique ton anglais en direct</h2>
-          <p className="text-pretty text-body-lg text-soft-blue">Parle librement ou reprends ta scène « Au restaurant » avec transcription instantanée et clavier intégré.</p>
+          <p className="text-pretty text-body-lg text-soft-blue">Parle librement ou pratique en situation au micro ou au clavier.</p>
           <div className="flex flex-wrap items-center gap-sm pt-xs">
             <button type="button" className="inline-flex min-h-[44px] items-center justify-center gap-sm rounded-full bg-light-surface px-lg py-sm text-label-lg text-primary hover:bg-soft-blue focus-visible:outline-white" onClick={onSpeak}><Icon name="mic" /> Parler maintenant</button>
-            <button type="button" className="inline-flex min-h-[44px] items-center justify-center gap-sm rounded-full bg-pressed px-md py-sm text-label-lg text-light-on-primary hover:bg-charcoal focus-visible:outline-white" onClick={onRestaurant}>Reprendre Au restaurant</button>
+            <button type="button" className="inline-flex min-h-[44px] items-center justify-center gap-sm rounded-full bg-pressed px-md py-sm text-label-lg text-light-on-primary hover:bg-charcoal focus-visible:outline-white" onClick={onScenario}>{scene.title}</button>
           </div>
         </div>
         <div className="flex justify-center md:justify-end">
@@ -63,7 +66,7 @@ export function Home({ profile, coachStatus, onView, onSpeak, onRestaurant }: {
           </div>
           <div className="flex flex-col gap-xs">
             <div className="flex items-center justify-between text-body-md">
-              <span className="text-light-on-surface-variant">Leçons terminées</span><span className="text-title-sm tabular-nums">{completed} / {lessons.length}</span>
+              <span className="text-light-on-surface-variant">Leçons terminées · {level}</span><span className="text-title-sm tabular-nums">{completed} / {lessons.length}</span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-soft-blue" role="progressbar" aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100} aria-label={`${completed} leçons terminées sur ${lessons.length}`}>
               <div className="h-full rounded-full bg-primary" style={{ width: `${percentage}%` }} />
@@ -88,7 +91,7 @@ export function Home({ profile, coachStatus, onView, onSpeak, onRestaurant }: {
             <span className={`flex h-12 w-12 items-center justify-center rounded ${tone}`}><Icon name={icon} size={24} /></span>
             <span className="flex flex-col gap-xs"><strong className="font-headline text-headline-sm">{title}</strong><span className="text-body-md text-light-on-surface-variant">{description}</span></span>
           </span>
-          <span className="inline-flex items-center gap-xs text-label-lg text-primary">{cta}{view === 'lessons' && profile.level ? ` ${profile.level}` : ''} <Icon name="arrow_forward" /></span>
+          <span className="inline-flex items-center gap-xs text-label-lg text-primary">{view === 'path' ? `${cta} ${level}` : cta} <Icon name="arrow_forward" /></span>
         </button>)}
       </div>
     </section>
