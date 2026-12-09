@@ -48,10 +48,10 @@ export function asRecord(value: unknown): Record<string, unknown> | null {
     ? value as Record<string, unknown> : null
 }
 
-export async function jsonBody(request: Request) {
+export async function jsonBody(request: Request, maxBytes = maxRequestBytes) {
   const contentType = request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase()
   if (contentType !== 'application/json' || !request.body) return null
-  if (Number(request.headers.get('content-length')) > maxRequestBytes) {
+  if (Number(request.headers.get('content-length')) > maxBytes) {
     await request.body.cancel().catch(() => {})
     return null
   }
@@ -65,7 +65,7 @@ export async function jsonBody(request: Request) {
       const { done, value } = await reader.read()
       if (done) return asRecord(JSON.parse(text + decoder.decode()))
       size += value.byteLength
-      if (size > maxRequestBytes) {
+      if (size > maxBytes) {
         await reader.cancel().catch(() => {})
         return null
       }

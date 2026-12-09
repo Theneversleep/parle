@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Parlé">
+  <circle cx="128" cy="128" r="116" fill="#3045f0"/>
+  <g fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round">
+    <path d="M64 108v40M106 78v100M148 64v128M190 94v68"/>
+  </g>
+</svg>

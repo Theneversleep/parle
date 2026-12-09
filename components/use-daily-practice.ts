@@ -5,19 +5,21 @@ import {
   addPracticeSpan, dailyPracticeTotals, defaultDailyGoal, emptyDailyPractice, practiceSpanBetween,
   readDailyPractice, withDailyGoal, type DailyPractice, type PracticeActivity,
 } from '../lib/daily-practice'
+import { changeLocalPractice, practiceKey, privateKey, queueLocalWrite } from '../lib/local-data-client'
+import type { PracticeUpdate } from '../lib/local-store'
 
-const practiceKey = 'parle-daily-practice-v1'
-const privateKey = 'parle-daily-practice-private-v1'
 const lessonIdleMs = 60_000
 
 function practiceClock() {
   return { wall: Date.now(), monotonic: performance.now() }
 }
 
-export function useDailyPractice({ enabled, persistent, activity }: {
+export function useDailyPractice({ enabled, persistent, activity, initialPractice, onStorageError }: {
   enabled: boolean
   persistent: boolean
   activity: PracticeActivity | null
+  initialPractice: DailyPractice | null
+  onStorageError: (failed: boolean) => void
 }) {
   const practice = useRef(emptyDailyPractice())
   const storedRaw = useRef<string | null>(null)
@@ -33,6 +35,13 @@ export function useDailyPractice({ enabled, persistent, activity }: {
       ? previous : { goalMinutes, lessonSeconds, oralSeconds })
   }, [])
 
+  useEffect(() => {
+    if (!initialPractice) return
+    practice.current = initialPractice
+    storedRaw.current = JSON.stringify(initialPractice)
+    publish()
+  }, [initialPractice, publish])
+
   const syncStorage = useCallback(() => {
     if (!enabled || !persistent) return false
     try {
@@ -43,10 +52,14 @@ export function useDailyPractice({ enabled, persistent, activity }: {
       sharedPersistence.current = saving
       storedRaw.current = raw
       return saving
-    } catch { return false }
+    } catch {
+      // SQLite remains available even when the browser blocks localStorage.
+      sharedPersistence.current = true
+      return true
+    }
   }, [enabled, persistent])
 
-  const changePractice = useCallback((update: (previous: DailyPractice) => DailyPractice) => {
+  const changePractice = useCallback((update: (previous: DailyPractice) => DailyPractice, change: PracticeUpdate) => {
     const saving = syncStorage()
     const previous = practice.current
     practice.current = update(previous)
@@ -55,13 +68,14 @@ export function useDailyPractice({ enabled, persistent, activity }: {
         const raw = JSON.stringify(practice.current)
         localStorage.setItem(practiceKey, raw)
         storedRaw.current = raw
-      } catch { /* Continue tracking in memory if storage is unavailable or full. */ }
+      } catch { /* SQLite still receives the change. */ }
+      void queueLocalWrite(() => changeLocalPractice(change)).catch(() => onStorageError(true))
     }
     publish()
-  }, [publish, syncStorage])
+  }, [onStorageError, publish, syncStorage])
 
   const setGoalMinutes = useCallback((minutes: number) => {
-    changePractice(previous => withDailyGoal(previous, minutes))
+    changePractice(previous => withDailyGoal(previous, minutes), { type: 'goal', minutes })
   }, [changePractice])
 
   const resetPractice = useCallback((keepPrivate: boolean) => {
@@ -72,8 +86,9 @@ export function useDailyPractice({ enabled, persistent, activity }: {
       if (!keepPrivate) localStorage.removeItem(privateKey)
       storedRaw.current = null
     } catch { /* The in-memory record can still be cleared. */ }
+    void queueLocalWrite(() => changeLocalPractice({ type: 'reset' })).catch(() => onStorageError(true))
     publish()
-  }, [publish])
+  }, [onStorageError, publish])
 
   const clearPractice = useCallback(() => resetPractice(false), [resetPractice])
 
@@ -118,7 +133,7 @@ export function useDailyPractice({ enabled, persistent, activity }: {
       const span = previous && previous.monotonic >= clearedAt.current && activity && active
         ? practiceSpanBetween(previous, now, activity, activity === 'lesson' ? lessonActiveUntil : Infinity)
         : null
-      if (span) changePractice(practice => addPracticeSpan(practice, span))
+      if (span) changePractice(practice => addPracticeSpan(practice, span), { type: 'span', span })
       else publish()
     }
 

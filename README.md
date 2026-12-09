@@ -10,7 +10,15 @@ Les objectifs reformulent les [descripteurs du Conseil de l’Europe](https://ww
 
 ## Lancer l’atelier
 
-Prérequis de développement : Node.js 20.9 ou plus récent et pnpm.
+Prérequis : Node.js 24.15 ou plus récent et pnpm. Parlé utilise le module [`node:sqlite`](https://nodejs.org/download/release/v24.22.1/docs/api/sqlite.html) intégré à Node pour enregistrer les données locales. La version installée de Next.js reste celle du dépôt et `pnpm` reste le gestionnaire défini par `pnpm-lock.yaml`.
+
+### Ouvrir sans IDE sur Windows
+
+Après un nouveau clone du dépôt, double-clique une fois sur `Installer Parlé.cmd` pour créer l’icône sur le Bureau. Ensuite, double-clique sur **Parlé.lnk** sur le Bureau. Le raccourci utilise l’icône bleue de Parlé et lance `Lancer Parlé.cmd`, qui prépare le build de production si le code a changé, démarre le serveur local en arrière-plan et ouvre [Parlé](http://127.0.0.1:3210/). Le premier lancement peut installer les dépendances et prendre quelques minutes. Les lancements suivants réutilisent le build et le serveur actifs.
+
+Double-clique sur `Arrêter Parlé.cmd` pour arrêter le serveur lancé par le raccourci. Si le raccourci manque après un déplacement du dossier, recrée-le avec `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/create-shortcut.ps1`. Ajoute `-Desktop` à cette commande pour le placer sur le Bureau. Le port 3210 doit être libre ; ferme un éventuel serveur de développement avant d’utiliser le raccourci.
+
+### Développement
 
 ```sh
 pnpm install --frozen-lockfile
@@ -27,7 +35,9 @@ Dans Chrome, sélectionne « Micro », autorise l’accès, puis parle. Le micro
 
 Au clavier, les mots du coach s’affichent à mesure qu’ils arrivent. Parlé réutilise la même session Codex pendant l’échange et la ferme après 75 secondes d’inactivité.
 
-La connexion Codex est réservée au serveur de cet ordinateur, sur l’interface de boucle locale. La voix utilise le protocole expérimental de Codex App Server, vérifié avec la version distribuée par l’app ChatGPT sur ce Mac. L’audio va à Codex par WebRTC. Les préférences, la progression et les éléments que tu choisis de conserver restent dans le navigateur. L’application ne stocke aucun enregistrement.
+La connexion Codex est réservée au serveur de cet ordinateur, sur l’interface de boucle locale. La voix utilise le protocole expérimental de Codex App Server, vérifié avec la version distribuée par l’app ChatGPT sur ce Mac. L’audio va à Codex par WebRTC. L’application ne stocke aucun enregistrement.
+
+La progression, l’objectif quotidien, les corrections et l’historique choisi sont conservés dans `%LOCALAPPDATA%\Parlé\parle.sqlite` sur Windows. `PARLE_DATA_DIR` permet de choisir un autre dossier avant de lancer Parlé. Au premier démarrage avec SQLite, les données déjà présentes dans le navigateur sont reprises automatiquement. Le navigateur garde une copie pour synchroniser les onglets ouverts ; SQLite fait foi au chargement. Le réglage « Niveau uniquement » supprime les résultats, l’historique et le temps de pratique. « Effacer l’historique » efface également la base locale. Pour sauvegarder manuellement les données, arrête Parlé puis copie le fichier SQLite.
 
 Sur une installation sans session Codex, la configuration facultative de `.env.example` permet encore d’utiliser OpenAI Realtime via WebRTC et Azure Speech pour l’évaluation acoustique.
 

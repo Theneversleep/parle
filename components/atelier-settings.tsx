@@ -58,7 +58,7 @@ export function AtelierSettings({ profile, level, coach, browserVoice, hasTimedP
           </div>
         </section>
         <section className={`${sheet} flex flex-wrap items-center justify-between gap-md`} aria-label="Effacement des données">
-          <div className="flex flex-col"><h2 className="text-title-sm">Effacer tout l’historique</h2><p className="text-body-md text-light-on-surface-variant">Supprime les données d’apprentissage de ce navigateur.</p></div>
+          <div className="flex flex-col"><h2 className="text-title-sm">Effacer tout l’historique</h2><p className="text-body-md text-light-on-surface-variant">Supprime les données d’apprentissage enregistrées sur cet ordinateur.</p></div>
           {erase ? <div className="flex flex-wrap gap-sm" role="status">
             <button className={secondary} onClick={() => setErase(false)}>Annuler</button>
             <button className="rounded-full bg-light-error px-lg py-sm text-label-lg text-light-on-error" onClick={onErase}>Effacer les données</button>

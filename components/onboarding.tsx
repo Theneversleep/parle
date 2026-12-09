@@ -13,7 +13,7 @@ export function Onboarding({ onStartPath, storageError }: { onStartPath: (level:
   const skip = () => onStartPath(null)
 
   return <main className="min-viewport flex flex-col">
-    {storageError && <p role="status" className="bg-soft-butter px-md py-sm text-center text-body-md">Ton navigateur ne peut pas conserver ta progression.</p>}
+    {storageError && <p role="status" className="bg-soft-butter px-md py-sm text-center text-body-md">Impossible de sauvegarder ta progression sur cet appareil.</p>}
     {started ? <AssessmentScreen assessment={placement} onSkip={skip} resultActions={score => {
       const level = estimateLevel(score)
       return <button className={primary} type="button" onClick={() => onStartPath(level)}>Commencer mon parcours <Icon name="arrow_forward" /></button>
@@ -35,7 +35,7 @@ export function Onboarding({ onStartPath, storageError }: { onStartPath: (level:
       </section>
       <div className="grid gap-sm rounded-xl border border-line bg-light-surface p-lg sm:grid-cols-2">
         <div className="flex items-center gap-sm text-body-md"><Icon name="fact_check" className="text-primary" /> {placement.questions.length} questions, sans chronomètre</div>
-        <div className="flex items-center gap-sm text-body-md"><Icon name="shield" className="text-primary" /> Ton niveau reste dans ce navigateur</div>
+        <div className="flex items-center gap-sm text-body-md"><Icon name="shield" className="text-primary" /> Ton niveau reste sur cet ordinateur</div>
       </div>
     </Page>}
   </main>

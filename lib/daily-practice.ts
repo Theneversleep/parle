@@ -4,7 +4,7 @@ export const dailyGoalOptions = [10, 15, 20, 30, 45, 60] as const
 export const defaultDailyGoal = 30
 
 export type PracticeActivity = 'lesson' | 'oral'
-type PracticeSpan = { start: number; end: number; activity: PracticeActivity }
+export type PracticeSpan = { start: number; end: number; activity: PracticeActivity }
 type PracticeClock = { wall: number; monotonic: number }
 export type DailyPractice = { goalMinutes: number; days: Record<string, PracticeSpan[]> }
 
@@ -20,7 +20,7 @@ export function withDailyGoal(practice: DailyPractice, minutes: number): DailyPr
   return isDailyGoal(minutes) && practice.goalMinutes !== minutes ? { ...practice, goalMinutes: minutes } : practice
 }
 
-function isPracticeSpan(value: unknown): value is PracticeSpan {
+export function isPracticeSpan(value: unknown): value is PracticeSpan {
   if (!value || typeof value !== 'object') return false
   const { start, end, activity } = value as Partial<PracticeSpan>
   return (activity === 'lesson' || activity === 'oral') && typeof start === 'number' && typeof end === 'number'
