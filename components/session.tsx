@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { Activity, Level } from '../lib/catalog'
 import type { CoachFrame, CoachReply } from '../lib/coach-reply'
@@ -7,7 +8,8 @@ import { rememberable, type Message } from '../lib/conversation'
 import { readNdjson } from '../lib/ndjson'
 import type { Correction, SessionRecord } from '../lib/profile'
 import { initialSession, RealtimeSession, responseError, type Signal } from '../lib/realtime'
-import { field, Icon, Listen, note, primary, secondary, Wave } from './ui'
+import { AtelierPanel } from './atelier-panel'
+import { field, Icon, Listen, note, primary, secondary } from './ui'
 
 const labels: Record<Signal, string> = {
   idle: 'Prêt à commencer', connecting: 'Connexion…', ready: 'À toi', hearing: 'Je t’écoute',
@@ -25,11 +27,10 @@ type Props = {
   onRecord: (record: SessionRecord) => void
   onComplete: (lesson: string) => void
   onPractice: () => void
-  onBrowseScenarios: () => void
-  lessonOptions?: { all: Activity[]; select: (activity: Activity) => void }
-  onExit: () => void
-  exitLabel: string
-  onPronunciation: (activity: Activity) => void
+  onVoiceActivity: (active: boolean) => void
+  paused: boolean
+  onContinue: () => void
+  continueLabel: string
 }
 
 const restaurantSteps = ['Choisir le plat principal', 'Commander une boisson', 'Demander l’addition']
@@ -38,9 +39,8 @@ const phraseCaptions: Record<string, string[]> = {
   questions: ['J’aimerais…', 'Pourrais-je avoir… ?', 'Cela vous ennuierait-il de… ?'],
 }
 
-function ActivityContext({ activity, turns, onPronunciation, onInsert, lessonOptions }: {
-  activity: Activity; turns: number; onPronunciation: () => void; onInsert: (phrase: string) => void
-  lessonOptions?: Props['lessonOptions']
+function ActivityContext({ activity, turns, onInsert }: {
+  activity: Activity; turns: number; onInsert: (phrase: string) => void
 }) {
   const steps = activity.roleplay?.steps ?? (activity.id === 'restaurant' ? restaurantSteps : activity.prompts)
   const captions = activity.roleplay?.phraseCaptions ?? phraseCaptions[activity.id]
@@ -61,19 +61,11 @@ function ActivityContext({ activity, turns, onPronunciation, onInsert, lessonOpt
           onClick={() => onInsert(phrase)}><span lang="en" className="text-title-sm">{phrase}</span>{captions?.[index] && <span className="text-label-sm text-light-on-surface-variant">{captions[index]}</span>}</button>)}
       </div>
     </section>
-    {lessonOptions && <section className="flex flex-col gap-sm">
-      <label htmlFor="active-lesson" className="text-label-sm uppercase tracking-wider text-light-on-surface-variant">Choisir une leçon</label>
-      <select id="active-lesson" className={field} value={activity.id} onChange={event => {
-        const selected = lessonOptions.all.find(item => item.id === event.target.value)
-        if (selected) lessonOptions.select(selected)
-      }}>{lessonOptions.all.map(item => <option value={item.id} key={item.id}>{item.title}</option>)}</select>
-      <button className={secondary} onClick={onPronunciation}><Icon name="record_voice_over" /> Prononciation</button>
-    </section>}
   </>
 }
 
 export function PracticeSession(props: Props) {
-  const { activity, level, coach, onCheckCoach, saveCorrections, saveHistory, onCorrection, onRecord, onComplete, onExit, exitLabel, onPronunciation, onPractice, onBrowseScenarios, lessonOptions } = props
+  const { activity, level, coach, onCheckCoach, saveCorrections, saveHistory, onCorrection, onRecord, onComplete, paused, onContinue, continueLabel, onPractice, onVoiceActivity } = props
   const codex = coach === 'codex'
   const liveAvailable = codex || coach === 'realtime'
   const [service, setService] = useState<'live' | 'codex' | null>(null)
@@ -84,7 +76,8 @@ export function PracticeSession(props: Props) {
   const [startedAt] = useState(() => new Date().toISOString())
   const [atEnd, setAtEnd] = useState(true)
   const [ended, setEnded] = useState(false)
-  const [mobileContext, setMobileContext] = useState(false)
+  const [showContext, setShowContext] = useState(false)
+  const voicePaused = paused || showContext
   const [audioBlocked, setAudioBlocked] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const rtc = useRef<RealtimeSession | null>(null)
@@ -99,6 +92,19 @@ export function PracticeSession(props: Props) {
   const turns = messages.filter(message => message.role === 'learner' && message.status === 'done').length
   useEffect(() => { if (turns) onPractice() }, [turns, onPractice])
   const busy = ['connecting', 'thinking', 'hearing', 'speaking'].includes(connection.signal)
+  const voiceConnected = !voicePaused && !ended && connection.mode === 'voice' &&
+    connection.signal !== 'idle' && connection.signal !== 'connecting' && connection.signal !== 'disconnected'
+  const exchangingAudio = connection.signal === 'hearing' || (connection.signal === 'speaking' && !audioBlocked)
+  const voiceTurns = messages.filter(message => message.mode === 'voice' && message.status === 'done').length
+  useEffect(() => {
+    if (!voiceConnected) return
+    onVoiceActivity(true)
+    const idle = exchangingAudio ? undefined : window.setTimeout(() => onVoiceActivity(false), 60_000)
+    return () => {
+      window.clearTimeout(idle)
+      onVoiceActivity(false)
+    }
+  }, [exchangingAudio, onVoiceActivity, voiceConnected, voiceTurns])
 
   useEffect(() => {
     const requests = pendingRequests.current
@@ -114,6 +120,17 @@ export function PracticeSession(props: Props) {
       window.removeEventListener('pagehide', release)
     }
   }, [])
+
+  useEffect(() => {
+    if (!voicePaused || !rtc.current) return
+    rtc.current.close()
+    rtc.current = null
+    setService(null)
+    setConnection(initialSession)
+    setMessages(previous => previous.map(message => message.status === 'pending'
+      ? { ...message, status: message.role === 'coach' ? 'interrupted' : 'failed' }
+      : message))
+  }, [voicePaused])
 
   useEffect(() => {
     if (follow.current && log.current) log.current.scrollTop = log.current.scrollHeight
@@ -253,7 +270,7 @@ export function PracticeSession(props: Props) {
   }
 
   function handleShortcut(event: KeyboardEvent<HTMLElement>) {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat || ended) return
+    if (voicePaused || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat || ended) return
     const target = event.target
     if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input,textarea,select'))) return
     if (event.key === 'm' && liveAvailable) { event.preventDefault(); chooseMode('voice') }
@@ -287,10 +304,9 @@ export function PracticeSession(props: Props) {
     void audio.current?.play().then(() => setAudioBlocked(false)).catch(() => setAudioBlocked(true))
   }
 
-  const context = activity.kind !== 'free'
   const lesson = activity.kind === 'lesson'
-  const sessionType = lesson ? 'Leçon guidée' : context ? 'Jeu de rôle' : 'Session en direct'
-  const title = `${lesson ? sessionType : activity.title} · ${level}`
+  const backHref = lesson ? `/parcours/${level.toLowerCase()}` : '/atelier'
+  const sessionType = lesson ? 'Leçon guidée' : activity.kind === 'scenario' ? 'Jeu de rôle' : 'Conversation'
   const voiceLabel = ended ? 'Séance terminée' : coach === 'loading' ? 'Vérification du coach…'
     : coach === 'unavailable' ? 'Coach indisponible'
     : connection.mode === 'voice' ? `${labels[connection.signal]} · Micro actif` : connection.signal === 'idle' || connection.signal === 'ready' ? 'Micro coupé' : labels[connection.signal]
@@ -298,61 +314,55 @@ export function PracticeSession(props: Props) {
     setDraft(phrase)
     if (codex) chooseMode('text')
     else void rtc.current?.switchMode(false)
-    setMobileContext(false)
+    setShowContext(false)
     requestAnimationFrame(() => input.current?.focus())
   }
-  const contextProps = { activity, turns, onInsert: insert, onPronunciation: () => onPronunciation(activity), lessonOptions }
   const time = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(new Date(startedAt))
   const statusIcon = connection.mode === 'voice' ? 'mic' : 'mic_off'
-  return <section className={`live-grid grid ${context ? '' : 'single'}`} onKeyDown={handleShortcut}>
-    <audio ref={audio} autoPlay onPause={() => setLastPlayerResponse(false)} onPlaying={() => { setLastPlayerResponse(true); setAudioBlocked(false) }} />
-    <div className="flex min-h-0 min-w-0 flex-col bg-light-background lg:gap-md lg:px-lg lg:pb-md lg:pt-lg">
-      <header className="flex items-center justify-between gap-sm border-b border-line bg-light-surface px-md py-sm lg:hidden">
-        <div className="flex min-w-0 items-center gap-sm">
-          <button type="button" className={`${secondary} h-[44px] w-[44px] shrink-0 !p-0`} aria-label={exitLabel} onClick={onExit}><Icon name="arrow_back" size={20} /></button>
-          <div className="flex min-w-0 flex-col"><span className="text-label-sm text-light-on-surface-variant">{sessionType} · {level}</span><h1 className="font-headline text-headline-sm">{activity.title}</h1></div>
+  const waitingForMicrophone = codex && connection.signal === 'connecting' && connection.mode !== 'voice'
+  const animatedVoice = connection.signal === 'hearing' || connection.signal === 'speaking'
+  return <section className="flex min-h-0 min-w-0 flex-1 flex-col" onKeyDown={handleShortcut} aria-label="Séance d’anglais">
+    <audio className="hidden" ref={audio} autoPlay onPause={() => setLastPlayerResponse(false)} onPlaying={() => { setLastPlayerResponse(true); setAudioBlocked(false) }} />
+    <header className="shrink-0 border-b border-line bg-light-surface">
+      <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-sm px-md py-sm sm:px-lg sm:py-md">
+        <div className="flex min-w-0 flex-col items-start gap-xs">
+          <Link className="inline-flex items-center gap-xs text-label-sm text-primary hover:underline" href={backHref}>
+            <Icon name="arrow_back" size={14} /> {lesson ? 'Parcours' : 'Atelier'}
+          </Link>
+          <span className="text-label-sm text-light-on-surface-variant">{sessionType} · {level}</span>
+          <h1 className="font-headline text-headline-sm text-light-on-surface sm:text-headline-md">{activity.title}</h1>
         </div>
-        {context && <button type="button" aria-expanded={mobileContext} aria-controls="mobile-phrases"
-          className="inline-flex min-h-[44px] shrink-0 items-center gap-xs rounded-full bg-soft-blue px-md text-label-sm text-primary" onClick={() => setMobileContext(!mobileContext)}><Icon name="menu_book" size={16} /> Phrases</button>}
-      </header>
-
-      <div className="mx-auto w-full max-w-3xl px-md pt-sm lg:px-0 lg:pt-0">
-        <header className="flex flex-wrap items-center justify-between gap-sm rounded-md bg-primary px-md py-sm text-light-on-primary lg:gap-md lg:px-lg lg:py-md">
-          <div className="flex items-center gap-sm lg:gap-md">
-            {!lesson && <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-pressed lg:h-10 lg:w-10"><Wave size={20} /></span>}
-            <div className="flex flex-col">
-              <span className="hidden text-label-sm text-soft-blue lg:block">{title}</span>
-              <div className="flex items-center gap-sm">
-                {!lesson && <Icon name={statusIcon} className="hidden lg:block" />}
-              <span role={lesson ? undefined : 'status'} className={lesson ? 'hidden font-headline text-headline-md lg:block' : 'text-label-lg lg:font-headline lg:text-headline-sm'}>{lesson ? activity.title : voiceLabel}</span>
-              </div>
-            </div>
-          </div>
-          {lesson ? <span className="inline-flex items-center gap-xs rounded-full bg-pressed px-md py-xs text-label-sm"><Icon name={statusIcon} size={16} /> {voiceLabel}</span>
-            : <Icon name={statusIcon} className="lg:hidden" />}
-          <button type="button" onClick={onExit} className="hidden min-h-[40px] items-center gap-xs rounded-full bg-pressed px-md py-xs text-label-sm hover:bg-charcoal focus-visible:outline-white lg:inline-flex">{exitLabel}</button>
-        </header>
+        <div className="flex shrink-0 items-center gap-sm">
+          <span role="status" className={`hidden items-center gap-xs rounded-full px-sm py-xs text-label-sm sm:inline-flex ${connection.mode === 'voice' ? 'bg-primary text-light-on-primary' : 'bg-soft-blue text-primary'}`}>
+            <Icon name={animatedVoice ? 'graphic_eq' : statusIcon} size={16} className={animatedVoice ? 'voice-wave' : undefined} /> {voiceLabel}
+          </span>
+          <button type="button" aria-haspopup="dialog" className={`${secondary} px-sm sm:px-md`}
+            onClick={() => setShowContext(true)}><Icon name="menu_book" size={16} /> Phrases</button>
+        </div>
       </div>
+      <div className="px-md pb-sm sm:hidden">
+        <span role="status" className={`inline-flex items-center gap-xs rounded-full px-sm py-xs text-label-sm ${connection.mode === 'voice' ? 'bg-primary text-light-on-primary' : 'bg-soft-blue text-primary'}`}>
+          <Icon name={animatedVoice ? 'graphic_eq' : statusIcon} size={16} className={animatedVoice ? 'voice-wave' : undefined} /> {voiceLabel}
+        </span>
+      </div>
+    </header>
 
-      {(coach === 'unavailable' || connection.error || notice || connection.signal === 'connecting') && <div className="mx-auto mt-sm w-full max-w-3xl px-md lg:mt-0 lg:px-0">
-        <div className={note} role="status">
-          <span className="flex items-center gap-sm"><Icon name={connection.signal === 'connecting' ? 'sync' : 'mic_off'} /> {coach === 'unavailable' ? 'Connecte Codex à ChatGPT sur cet ordinateur pour lancer la conversation.' : connection.error ?? notice ?? 'Connexion au coach en cours…'}</span>
-          {coach === 'unavailable' && <button type="button" className={secondary} onClick={onCheckCoach}>Vérifier la connexion</button>}
-          {liveAvailable && connection.signal === 'disconnected' && !ended && <button className={secondary} onClick={() => activate(codex)}>Reconnecter</button>}
-        </div>
-      </div>}
+    {(coach === 'unavailable' || connection.error || notice || connection.signal === 'connecting') && <div className="mx-auto mt-sm w-full max-w-3xl shrink-0 px-md sm:px-lg">
+      <div className={note} role="status">
+        <span className="flex items-center gap-sm"><Icon name={connection.signal === 'connecting' ? 'sync' : 'mic_off'} /> {coach === 'unavailable' ? 'Connecte Codex à ChatGPT sur cet ordinateur pour lancer la conversation.' : connection.error ?? notice ?? (waitingForMicrophone ? 'Autorise le micro si ton navigateur le demande.' : 'Connexion au coach en cours…')}</span>
+        {coach === 'unavailable' && <button type="button" className={secondary} onClick={onCheckCoach}>Vérifier la connexion</button>}
+        {liveAvailable && connection.signal === 'disconnected' && !ended && <button className={secondary} onClick={() => activate(codex)}>Reconnecter</button>}
+      </div>
+    </div>}
 
-      {mobileContext && <div id="mobile-phrases" className="mx-md mt-sm flex max-h-[34vh] flex-col gap-md overflow-auto rounded-md border border-line bg-light-surface p-md lg:hidden">
-        <ActivityContext {...contextProps} />
-      </div>}
-
+    <div className="relative min-h-0 flex-1">
       <div ref={log} onScroll={event => {
         const node = event.currentTarget
         const bottom = node.scrollHeight - node.clientHeight - node.scrollTop < 65
         follow.current = bottom
         setAtEnd(bottom)
-      }} className="relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-y-auto p-md lg:rounded-xl lg:border lg:border-line lg:bg-light-surface lg:p-0">
-        <div className="flex flex-col gap-md rounded-xl border border-line bg-light-surface p-md lg:min-h-full lg:rounded-none lg:border-0 lg:p-xl">
+      }} className="absolute inset-0 overflow-y-auto overscroll-contain">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-md px-md py-md sm:px-lg sm:py-lg">
           {lesson && <article className="flex flex-col gap-xs rounded-md bg-soft-lilac p-md">
             <span className="text-label-sm uppercase tracking-wider text-light-on-secondary-container">Point de repère</span>
             <p className="text-body-lg">{activity.id === 'questions' ? 'En anglais courant, on évite « I want » face à un interlocuteur. On privilégie « I’d like » ou « Could I have ».' : activity.detail}</p>
@@ -386,26 +396,30 @@ export function PracticeSession(props: Props) {
           </div>
         </div>
       </div>
-      {!atEnd && <button className={`${secondary} mx-auto`} onClick={() => { if (log.current) log.current.scrollTop = log.current.scrollHeight }}><Icon name="arrow_downward" /> Dernier message</button>}
-      <footer className="sticky bottom-[53px] z-20 mx-auto w-full max-w-3xl border-t border-line bg-light-surface p-sm lg:bottom-0 lg:rounded-xl lg:border lg:p-md">
+      {!atEnd && <div className="pointer-events-none absolute inset-x-0 bottom-sm flex justify-center">
+        <button type="button" className={`${secondary} pointer-events-auto`} onClick={() => { if (log.current) log.current.scrollTop = log.current.scrollHeight }}><Icon name="arrow_downward" /> Dernier message</button>
+      </div>}
+    </div>
+    <footer className="shrink-0 border-t border-line bg-light-surface">
+      <div className="mx-auto w-full max-w-3xl px-sm py-sm sm:px-lg sm:py-md">
         {ended ? <div className="flex flex-wrap items-center justify-between gap-sm">
           <div><strong>{lesson && turns >= 3 ? 'Leçon terminée' : 'Séance terminée'}</strong><p className="text-body-md text-light-on-surface-variant">Tu as répondu {turns} fois.</p></div>
-          <button className={primary} onClick={onExit}>{exitLabel}</button>
+          <button className={primary} onClick={onContinue}>{continueLabel} <Icon name="arrow_forward" /></button>
         </div> : <form onSubmit={submit} className="flex flex-col gap-sm">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-sm lg:flex lg:flex-wrap">
-            <div role="group" aria-label="Mode de saisie" className="inline-flex w-fit items-center gap-xs rounded-full border border-line bg-light-background p-xs">
-              <button type="button" className={`inline-flex min-h-[44px] items-center gap-xs rounded-full px-md text-label-sm lg:min-h-[40px] lg:text-label-lg ${connection.mode === 'voice' ? 'bg-primary text-light-on-primary' : 'bg-light-surface hover:bg-soft-blue'}`}
-                aria-pressed={connection.mode === 'voice'} title={liveAvailable ? 'Micro (M)' : 'Micro disponible après connexion à Codex'} disabled={!liveAvailable || connection.signal === 'connecting' || (!codex && connection.signal === 'disconnected') || (codex && connection.mode === 'text' && connection.signal === 'thinking')} onClick={() => chooseMode('voice')}><Icon name="mic" size={16} /> Micro</button>
-              <button type="button" className={`inline-flex min-h-[44px] items-center gap-xs rounded-full px-md text-label-sm lg:min-h-[40px] lg:text-label-lg ${connection.mode === 'text' ? 'bg-primary text-light-on-primary' : 'bg-light-surface hover:bg-soft-blue'}`}
-                aria-pressed={connection.mode === 'text'} title="Clavier (C)" onClick={() => chooseMode('text')}><Icon name="keyboard" size={16} /> Clavier</button>
+          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-xs sm:gap-sm">
+            <div role="group" aria-label="Mode de saisie" className="inline-flex items-center gap-xs rounded-full border border-line bg-light-background p-xs">
+              <button type="button" className={`inline-flex h-[44px] w-[44px] items-center justify-center gap-xs rounded-full text-label-sm sm:w-auto sm:px-md ${connection.mode === 'voice' ? 'bg-primary text-light-on-primary' : 'bg-light-surface hover:bg-soft-blue'}`}
+                aria-label="Micro" aria-pressed={connection.mode === 'voice'} title={liveAvailable ? 'Micro (M)' : 'Micro disponible après connexion à Codex'} disabled={!liveAvailable || connection.signal === 'connecting' || (!codex && connection.signal === 'disconnected') || (codex && connection.mode === 'text' && connection.signal === 'thinking')} onClick={() => chooseMode('voice')}><Icon name="mic" size={18} /> <span className="hidden sm:inline">Micro</span></button>
+              <button type="button" className={`inline-flex h-[44px] w-[44px] items-center justify-center gap-xs rounded-full text-label-sm sm:w-auto sm:px-md ${connection.mode === 'text' ? 'bg-primary text-light-on-primary' : 'bg-light-surface hover:bg-soft-blue'}`}
+                aria-label="Clavier" aria-pressed={connection.mode === 'text'} title="Clavier (C)" onClick={() => chooseMode('text')}><Icon name="keyboard" size={18} /> <span className="hidden sm:inline">Clavier</span></button>
             </div>
             <>
-              <input ref={input} aria-label="Écrire une réponse en anglais" placeholder={lesson ? 'Could I have a glass of tap water, please?' : 'Écris en anglais…'} lang="en" maxLength={2800}
-                className={`${field} col-span-2 row-start-2 min-h-[44px] w-full lg:min-w-[200px] lg:flex-1 lg:text-body-lg`} value={draft} onChange={event => setDraft(event.target.value)} />
-              <button type="submit" className="col-start-2 row-start-1 inline-flex h-[44px] w-[44px] items-center justify-center gap-xs rounded-full bg-primary text-label-lg text-light-on-primary hover:bg-pressed lg:w-auto lg:px-lg"
+              <input ref={input} aria-label="Écrire une réponse en anglais" placeholder="Écris en anglais…" lang="en" maxLength={2800}
+                className={`${field} min-h-[44px] min-w-0 w-full text-body-lg`} value={draft} onChange={event => setDraft(event.target.value)} />
+              <button type="submit" className="inline-flex h-[44px] w-[44px] items-center justify-center gap-xs rounded-full bg-primary text-label-lg text-light-on-primary hover:bg-pressed lg:w-auto lg:px-lg"
                 aria-label="Envoyer" disabled={busy || !liveAvailable || !draft.trim() || (!codex && connection.signal === 'disconnected')}><span className="hidden lg:inline">Envoyer</span><Icon name="arrow_upward" size={20} /></button>
             </>
-            {connection.mode === 'voice' && (connection.signal === 'speaking' || (!codex && lastPlayerResponse)) && <div className="col-span-2 flex flex-wrap items-center gap-sm text-label-sm text-primary">
+            {connection.mode === 'voice' && (connection.signal === 'speaking' || (!codex && lastPlayerResponse)) && <div className="col-span-full flex flex-wrap items-center gap-sm text-label-sm text-primary">
               <button type="button" className="underline" onClick={() => rtc.current?.interrupt()}>Interrompre</button>
               {!lastPlayerResponse && connection.signal === 'speaking' && <button type="button" className="underline" onClick={listenToAudio}>{audioBlocked ? 'Réactiver le son' : 'Activer le son'}</button>}
             </div>}
@@ -414,11 +428,13 @@ export function PracticeSession(props: Props) {
             <button className="hover:underline" type="button" onClick={finish}>Valider la leçon</button>
           </div>}
         </form>}
-      </footer>
-    </div>
-    {context && <aside aria-label={lesson ? 'Programme de la leçon' : 'Bibliothèque contextuelle'} className="hidden min-h-0 flex-col justify-between overflow-y-auto border-l border-line bg-light-surface px-lg py-lg lg:flex">
-      <div className="flex flex-col gap-xl"><ActivityContext {...contextProps} /></div>
-      {lesson && <button className="mt-lg inline-flex min-h-[44px] items-center justify-center rounded-full bg-soft-blue px-md py-sm text-label-lg text-primary hover:bg-primary hover:text-white" onClick={onBrowseScenarios}>Voir les jeux de rôle {level}</button>}
-    </aside>}
+      </div>
+    </footer>
+    <AtelierPanel compact label="Phrases utiles" open={showContext} onClose={() => setShowContext(false)}>
+      <div className="flex flex-col gap-lg p-lg">
+        <h2 className="font-headline text-headline-md">Phrases utiles</h2>
+        <ActivityContext activity={activity} turns={turns} onInsert={insert} />
+      </div>
+    </AtelierPanel>
   </section>
 }

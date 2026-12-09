@@ -148,7 +148,7 @@ export function Pronunciation({ enabled, browserVoice, first, level, onLevelChan
     <div className="flex flex-col gap-md">
       <LevelPicker value={level} onChange={onLevelChange} disabled={stage !== 'idle'} />
       <label className="inline-flex flex-wrap items-center gap-sm text-label-sm text-light-on-surface-variant">
-        Phrase de la leçon <select value={selected} className={field} disabled={stage !== 'idle'} onChange={event => { setSelected(event.target.value); setScores(null); setTranscript(''); setError(null) }}>
+        Phrase de la leçon <select value={selected} className={`${field} text-body-md`} disabled={stage !== 'idle'} onChange={event => { setSelected(event.target.value); setScores(null); setTranscript(''); setError(null) }}>
           {lessons.map(lesson => <option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}
         </select>
       </label>

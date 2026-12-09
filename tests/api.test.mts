@@ -9,6 +9,7 @@ import { readNdjson } from '../lib/ndjson.ts'
 import type { CoachFrame } from '../lib/coach-reply.ts'
 import { POST as realtime } from '../app/api/realtime/route.ts'
 import { POST as placement } from '../app/api/placement/route.ts'
+import { POST as production } from '../app/api/production/route.ts'
 import { POST as revision } from '../app/api/revision/route.ts'
 import { POST as pronunciation } from '../app/api/pronunciation-token/route.ts'
 import { GET as status } from '../app/api/status/route.ts'
@@ -230,6 +231,37 @@ test('placement rejects an out-of-range model response without leaking it', asyn
   const response = await placement(post('/api/placement', placementInput))
   assert.equal(response.status, 502)
   assert.doesNotMatch(await response.text(), /provider-private/)
+})
+
+test('oral production uses the level rubric and returns observable language feedback only', async context => {
+  const feedback = {
+    task: { met: true, feedback: 'Tu indiques deux activités et une raison.' },
+    structure: { met: true, feedback: 'Tes projets sont présentés dans un ordre clair.' },
+    language: { met: false, feedback: 'Essaie de préciser le moment avec « on Saturday ».' },
+  }
+  context.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body))
+    assert.match(body.instructions, /do not assess sound, accent, pronunciation/)
+    const input = JSON.parse(body.input)
+    assert.match(input.prompt, /weekend/)
+    assert.match(input.criteria.task, /deux activités/i)
+    assert.equal(body.store, false)
+    return completed(feedback)
+  })
+  const response = await production(post('/api/production', { level: 'A2', mode: 'speaking', answer: 'I will play football first, and then visit a friend.' }))
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), feedback)
+})
+
+test('production rejects incomplete grading and invalid learner input', async context => {
+  const upstream = context.mock.method(globalThis, 'fetch', async () => completed({ task: { met: true, feedback: 'provider-private' } }))
+  const answer = { level: 'A2', mode: 'writing', answer: 'Do you want to go to the park on Sunday?' }
+  assert.equal((await production(post('/api/production', { ...answer, level: 'C2' }))).status, 400)
+  assert.equal((await production(post('/api/production', answer, { Origin: 'https://other.invalid' }))).status, 403)
+  assert.equal(upstream.mock.callCount(), 0)
+  const unusable = await production(post('/api/production', answer))
+  assert.equal(unusable.status, 502)
+  assert.doesNotMatch(await unusable.text(), /provider-private/)
 })
 
 test('upstream rate limits stay retryable and the private response stays server-side', async context => {

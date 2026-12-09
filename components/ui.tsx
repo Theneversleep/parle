@@ -3,11 +3,11 @@
 import type { ReactNode } from 'react'
 import { speakPhrase } from '../lib/browser-speech'
 
-export const primary = 'inline-flex min-h-[44px] items-center justify-center gap-sm rounded-full bg-primary px-lg py-sm text-label-lg text-light-on-primary hover:bg-pressed'
-export const secondary = 'inline-flex min-h-[44px] items-center justify-center gap-sm rounded-full border border-line bg-light-surface px-md py-sm text-label-lg text-light-on-surface hover:bg-soft-blue'
+export const primary = 'inline-flex min-h-[44px] items-center justify-center gap-sm rounded-full bg-primary px-lg py-sm text-label-lg text-light-on-primary transition-colors duration-state-change ease-state-change hover:bg-pressed'
+export const secondary = 'inline-flex min-h-[44px] items-center justify-center gap-sm rounded-full border border-line bg-light-surface px-md py-sm text-label-lg text-light-on-surface transition-colors duration-state-change ease-state-change hover:bg-soft-blue'
 export const sheet = 'rounded-xl border border-line bg-light-surface p-lg'
-export const note = 'flex flex-wrap items-center justify-between gap-sm rounded bg-light-warning-container px-md py-sm text-body-md text-light-on-warning-container'
-export const field = 'rounded-full border border-line bg-light-surface-container-low px-md py-sm text-body-md text-light-on-surface placeholder:text-text-secondary focus:border-primary focus:ring-0'
+export const note = 'flex flex-wrap items-center justify-between gap-md rounded-md border border-line bg-soft-butter px-md py-sm text-body-md text-light-on-warning-container'
+export const field = 'rounded-full border border-line bg-light-surface-container-low px-md py-sm text-light-on-surface placeholder:text-text-secondary focus:border-primary focus:ring-0'
 
 const listenStyles = {
   default: 'inline-flex min-h-[40px] items-center gap-xs rounded-full border border-line bg-light-surface px-md py-xs text-label-sm text-light-on-surface hover:bg-soft-blue',

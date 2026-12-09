@@ -179,7 +179,7 @@ export function Placement({ live, browserVoice, onLevel }: {
       <div className="flex flex-wrap items-center justify-between gap-sm border-b border-line pb-md">
         <div className="flex flex-col gap-xs"><span className="text-label-sm text-light-on-surface-variant">{result?.level ? 'Estimation provisoire' : 'Choix du niveau'}</span>
           <h2 className="font-headline text-headline-md text-primary">{result?.level ? `${result.level} · ${levelLabels[result.level]}` : 'Quel niveau veux-tu pratiquer ?'}</h2></div>
-        <button className="inline-flex min-h-[44px] items-center rounded-full bg-soft-lilac px-md py-sm text-label-lg text-light-on-secondary-container" onClick={() => onLevel(choice)}>{manual ? `Utiliser le niveau ${choice}` : `Ouvrir le parcours ${choice}`}</button>
+        <button className="inline-flex min-h-[44px] items-center rounded-full bg-soft-lilac px-md py-sm text-label-lg text-light-on-secondary-container" onClick={() => onLevel(choice)}>{`Explorer le parcours ${choice}`}</button>
       </div>
       <div className="grid grid-cols-5 gap-xs text-center" role="group" aria-label="Choisir le niveau">
         {levels.map(level => <button key={level} type="button" aria-pressed={choice === level} onClick={() => setChoice(level)}

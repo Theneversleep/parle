@@ -9,6 +9,7 @@ type Recognition = {
   onend: (() => void) | null
   start: () => void
   abort: () => void
+  stop: () => void
 }
 
 function recognitionClass() {
@@ -34,16 +35,18 @@ export function speakPhrase(text: string, rate = 0.95) {
   return true
 }
 
-export function listenOnce(callbacks: {
+type SpeechCallbacks = {
   start?: () => void
   recognized: (text: string) => void
   error: (message: string) => void
-}) {
+}
+
+function captureSpeech(callbacks: SpeechCallbacks, continuous: boolean) {
   const SpeechRecognition = recognitionClass()
   if (!SpeechRecognition) throw new Error('La dictée vocale est indisponible dans ce navigateur. Essaie dans Chrome.')
   const recognition = new SpeechRecognition()
   recognition.lang = 'en-US'
-  recognition.continuous = false
+  recognition.continuous = continuous
   recognition.interimResults = false
   let transcript = ''
   let active = true
@@ -57,10 +60,18 @@ export function listenOnce(callbacks: {
     detach()
     recognition.abort()
   }
+  function stop() {
+    if (!active) return
+    try { recognition.stop() } catch {
+      cancel()
+      callbacks.error('La prise n’a pas pu être terminée. Tu peux réactiver le micro.')
+    }
+  }
   const timer = window.setTimeout(() => {
+    if (continuous) { stop(); return }
     cancel()
     callbacks.error('Je n’ai pas entendu de réponse. Tu peux réactiver le micro.')
-  }, 20_000)
+  }, continuous ? 150_000 : 20_000)
   recognition.onstart = () => callbacks.start?.()
   recognition.onresult = event => {
     transcript = Array.from(event.results).filter(result => result.isFinal).map(result => result[0].transcript).join(' ').trim()
@@ -80,5 +91,13 @@ export function listenOnce(callbacks: {
     detach()
     throw error
   }
-  return cancel
+  return { cancel, stop }
+}
+
+export function listenOnce(callbacks: SpeechCallbacks) {
+  return captureSpeech(callbacks, false).cancel
+}
+
+export function recordSpeech(callbacks: SpeechCallbacks) {
+  return captureSpeech(callbacks, true)
 }

@@ -1,4 +1,5 @@
 import { activities, levels, type Level } from './catalog.ts'
+import { cefrLevels } from './cefr.ts'
 
 export const coachSpeed = 0.95
 
@@ -19,6 +20,7 @@ export function sessionConfig(activityId: string, level: Level) {
     'You are Parlé, a friendly English conversation coach for a French-speaking learner.',
     `The learner is CEFR ${level}. Adapt vocabulary, pace and complexity, and ask one question at a time.`,
     `Activity: ${activity?.title}. Objective: ${activity?.objective}`,
+    activity?.kind === 'lesson' ? `Selected CEFR oral outcome (French summary): ${cefrLevels[level].oral.summary} Focus on what the learner communicates. Accept any natural wording that achieves the task.` : '',
     activity ? `Start the conversation with: ${activity.opening}` : '',
     activity?.kind === 'scenario' ? 'Stay in character and work toward the scene objective.' : '',
     activity?.roleplay ? `${activity.roleplay.coach} Use natural professional English appropriate to the learner’s level.` : '',

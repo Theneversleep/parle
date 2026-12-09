@@ -17,8 +17,24 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 }
 button, a, input, textarea { -webkit-tap-highlight-color: transparent; }
 .min-viewport { min-height: 100dvh; }
-.live-grid { min-height: calc(100dvh - 53px); max-width: 390px; margin-inline: auto; border-inline: 1px solid #dfe5f3; }
+.atelier-shell { height: 100dvh; }
+.atelier-panel {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  max-height: 92dvh;
+  border-radius: theme('borderRadius.xl') theme('borderRadius.xl') 0 0;
+}
+.atelier-panel > div { max-height: 92dvh; }
+.voice-wave { animation: voice-wave .8s ease-in-out infinite alternate; }
+@keyframes voice-wave { from { transform: scaleY(.65); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .voice-wave { animation: none; }
+}
 @media (min-width: 1024px) {
-  .live-grid { height: 100dvh; min-height: 640px; grid-template-columns: minmax(0,1fr) 320px; max-width: none; border-inline: 0; }
-  .live-grid.single { grid-template-columns: minmax(0,1fr); }
+  .atelier-panel { inset: 0 0 0 auto; width: min(100%, 38rem); height: 100dvh; max-height: none; border-radius: 0; }
+  .atelier-panel-compact { width: min(100%, 24rem); }
+  .atelier-panel > div { max-height: 100dvh; }
 }
