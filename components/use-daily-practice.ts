@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  addPracticeSpan, dailyPracticeTotals, defaultDailyGoal, emptyDailyPractice, practiceSpanBetween,
-  readDailyPractice, withDailyGoal, type DailyPractice, type PracticeActivity,
+  addPracticeResult, addPracticeSpan, dailyPracticeSummary, emptyDailyPractice, practiceSpanBetween,
+  readDailyPractice, withDailyGoal, type DailyPractice, type PracticeActivity, type PracticeResult,
 } from '../lib/daily-practice'
 import { changeLocalPractice, practiceKey, privateKey, queueLocalWrite } from '../lib/local-data-client'
 import type { PracticeUpdate } from '../lib/local-store'
@@ -26,13 +26,12 @@ export function useDailyPractice({ enabled, persistent, activity, initialPractic
   const sharedPersistence = useRef<boolean | null>(null)
   const wasPrivate = useRef(false)
   const clearedAt = useRef(0)
-  const [summary, setSummary] = useState({ goalMinutes: defaultDailyGoal, lessonSeconds: 0, oralSeconds: 0 })
+  const [summary, setSummary] = useState(() => dailyPracticeSummary(emptyDailyPractice(), new Date()))
 
   const publish = useCallback(() => {
-    const { goalMinutes } = practice.current
-    const { lessonSeconds, oralSeconds } = dailyPracticeTotals(practice.current, new Date())
-    setSummary(previous => previous.goalMinutes === goalMinutes && previous.lessonSeconds === lessonSeconds && previous.oralSeconds === oralSeconds
-      ? previous : { goalMinutes, lessonSeconds, oralSeconds })
+    const next = dailyPracticeSummary(practice.current, new Date())
+    setSummary(previous => Object.keys(next).every(key => previous[key as keyof typeof next] === next[key as keyof typeof next])
+      ? previous : next)
   }, [])
 
   useEffect(() => {
@@ -76,6 +75,10 @@ export function useDailyPractice({ enabled, persistent, activity, initialPractic
 
   const setGoalMinutes = useCallback((minutes: number) => {
     changePractice(previous => withDailyGoal(previous, minutes), { type: 'goal', minutes })
+  }, [changePractice])
+
+  const recordResult = useCallback((result: PracticeResult) => {
+    changePractice(previous => addPracticeResult(previous, result), { type: 'result', result })
   }, [changePractice])
 
   const resetPractice = useCallback((keepPrivate: boolean) => {
@@ -194,5 +197,5 @@ export function useDailyPractice({ enabled, persistent, activity, initialPractic
     }
   }, [enabled, activity, changePractice, publish])
 
-  return { ...summary, setGoalMinutes, clearPractice }
+  return { ...summary, setGoalMinutes, recordResult, clearPractice }
 }

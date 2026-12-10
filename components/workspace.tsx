@@ -7,6 +7,8 @@ import { free, type Activity, type Level } from '../lib/catalog'
 import type { Assessment } from '../lib/curriculum'
 import type { CourseLesson } from '../lib/course'
 import type { ProductionReview, ProductionTask } from '../lib/cefr'
+import { productionCriteria } from '../lib/cefr'
+import { productionMinimum } from '../lib/bilan'
 import { activityFromPath, practiceStepHref } from '../lib/learning-routes'
 import { nextPractice, type PracticeStep } from '../lib/practice-plan'
 import { emptyDailyPractice, readDailyPractice, type DailyPractice } from '../lib/daily-practice'
@@ -85,6 +87,7 @@ export function Workspace({ children }: { children: ReactNode }) {
     activity: workshopOpen && voiceActive ? 'oral' : !workshopOpen && lessonActive ? 'lesson' : null,
     initialPractice, onStorageError: setStorageError,
   })
+  const recordPracticeResult = dailyPractice.recordResult
 
   useEffect(() => {
     let cancelled = false
@@ -206,12 +209,17 @@ export function Workspace({ children }: { children: ReactNode }) {
     const update = (previous: Profile) => previous.completed.includes(id) ? previous : { ...previous, completed: [...previous.completed, id] }
     if (privateMode) setTemporaryProgress(update)
     else setProfile(update)
+    recordPracticeResult({ id, kind: 'lesson', completedAt: Date.now() })
   }
 
   function scoreExercise(task: Assessment | CourseLesson, score: number) {
     const update = (previous: Profile) => recordAssessment(previous, task, score)
     if (privateMode) setTemporaryProgress(update)
     else setProfile(update)
+    if (task.kind !== 'placement' && Number.isInteger(score) && score >= 0 && score <= task.questions.length) {
+      recordPracticeResult({ id: task.id, kind: task.kind === 'lesson' ? 'lesson' : 'exercise', completedAt: Date.now(),
+        score, total: task.questions.length, passed: task.kind === 'checkpoint' ? score >= 5 : score >= Math.ceil(task.questions.length * 0.7) })
+    }
     savePractice()
   }
 
@@ -219,8 +227,16 @@ export function Workspace({ children }: { children: ReactNode }) {
     const update = (previous: Profile) => recordProduction(previous, task, review)
     if (privateMode) setTemporaryProgress(update)
     else setProfile(update)
+    const score = productionCriteria.filter(criterion => review[criterion].met).length
+    recordPracticeResult({ id: task.id, kind: 'exercise', completedAt: Date.now(), score, total: productionCriteria.length,
+      passed: review.task.met && score >= productionMinimum })
     savePractice()
   }
+
+  const completeOralPractice = useCallback((id: string) => {
+    recordPracticeResult({ id, kind: 'oral', completedAt: Date.now() })
+    savePractice()
+  }, [recordPracticeResult, savePractice])
 
   function checkCoach() {
     setProviders(null)
@@ -290,7 +306,7 @@ export function Workspace({ children }: { children: ReactNode }) {
         {(workshopOpen || hasOpenedWorkshop) && <div hidden={!workshopOpen} className={workshopOpen ? 'flex min-h-0 flex-1 flex-col' : undefined}>
           <PracticeSession key={`${session.activity.id}-${session.level}`} activity={session.activity} level={session.level} coach={coach}
             onCheckCoach={checkCoach} saveHistory={profile.retention === 'full'} saveCorrections={!privateMode} onCorrection={saveCorrection}
-            onRecord={saveSession} onPractice={savePractice} onVoiceActivity={setVoiceActive} onComplete={completeLesson} paused={!workshopOpen}
+            onRecord={saveSession} onPractice={savePractice} onOralComplete={completeOralPractice} onVoiceActivity={setVoiceActive} onComplete={completeLesson} paused={!workshopOpen}
             continueLabel={lesson ? 'Continuer' : 'Retour à l’atelier'}
             onContinue={() => lesson ? follow(afterSession, session.level) : router.push('/atelier')} />
         </div>}

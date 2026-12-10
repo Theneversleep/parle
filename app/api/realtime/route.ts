@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   const data = await jsonBody(request)
   if (!data || !isLevel(data.level) || typeof data.activity !== 'string'
     || (data.activity !== 'placement' && !activities.some(item => item.id === data.activity))
-    || !isSdp(data.sdp)) {
+    || !isSdp(data.sdp) || (data.opening !== undefined && typeof data.opening !== 'boolean')) {
     return fail('Les paramètres de la séance sont invalides.', 400)
   }
   const key = openAIKey()
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   try {
     const form = new FormData()
     form.set('sdp', data.sdp)
-    form.set('session', JSON.stringify(sessionConfig(data.activity, data.level)))
+    form.set('session', JSON.stringify(sessionConfig(data.activity, data.level, data.opening !== false)))
     const upstream = await callProvider('https://api.openai.com/v1/realtime/calls', request, 20_000, {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}` },

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  addPracticeSpan, dailyGoalOptions, dailyPracticeTotals, emptyDailyPractice,
+  addPracticeResult, addPracticeSpan, dailyGoalOptions, dailyPracticeSummary, dailyPracticeTotals, emptyDailyPractice,
   practiceSpanBetween, readDailyPractice, withDailyGoal,
 } from '../lib/daily-practice.ts'
 
@@ -47,4 +47,31 @@ test('suspended clocks and wall-clock jumps do not generate practice time', () =
   assert.equal(practiceSpanBetween({ wall: 10_000, monotonic: 1_000 }, { wall: 16_000, monotonic: 7_000 }, 'oral'), null)
   assert.equal(practiceSpanBetween({ wall: 10_000, monotonic: 1_000 }, { wall: 11_000, monotonic: 1_005 }, 'oral'), null)
   assert.equal(practiceSpanBetween({ wall: 10_000, monotonic: 1_000 }, { wall: 9_000, monotonic: 2_000 }, 'oral'), null)
+})
+
+test('daily goal requires active time, a passed result and a real oral exchange', () => {
+  const today = new Date(2026, 11, 9, 12)
+  const start = today.getTime()
+  let practice = addPracticeSpan(emptyDailyPractice(), { start, end: start + 30 * 60_000, activity: 'lesson' })
+  assert.equal(dailyPracticeSummary(practice, today).reached, false)
+  practice = addPracticeResult(practice, { id: 'lesson-a', kind: 'lesson', completedAt: start, score: 3, total: 4, passed: true })
+  assert.equal(dailyPracticeSummary(practice, today).reached, false)
+  practice = addPracticeResult(practice, { id: 'oral-session', kind: 'oral', completedAt: start + 1_000 })
+  assert.deepEqual(dailyPracticeSummary(practice, today), {
+    goalMinutes: 30, lessonSeconds: 1800, oralSeconds: 0, lessonCount: 1, exerciseCount: 0,
+    oralCount: 1, passedCount: 1, timeReached: true, reached: true,
+  })
+  assert.equal(dailyPracticeSummary(practice, new Date(2026, 11, 10, 12)).reached, false)
+})
+
+test('daily results survive reload and repeat attempts keep the best score once', () => {
+  const today = new Date(2026, 11, 9, 12)
+  const completedAt = today.getTime()
+  let practice = addPracticeResult(emptyDailyPractice(), { id: 'book2-restaurant', kind: 'lesson', completedAt, score: 2, total: 4, passed: false })
+  practice = addPracticeResult(practice, { id: 'book2-restaurant', kind: 'lesson', completedAt: completedAt + 1_000, score: 4, total: 4, passed: true })
+  practice = addPracticeResult(practice, { id: 'book2-restaurant', kind: 'lesson', completedAt: completedAt + 2_000, score: 1, total: 4, passed: false })
+  const restored = readDailyPractice(JSON.stringify(practice))
+  assert.equal(restored.results['2026-12-09'].length, 1)
+  assert.equal(restored.results['2026-12-09'][0].score, 4)
+  assert.equal(dailyPracticeSummary(restored, today).passedCount, 1)
 })

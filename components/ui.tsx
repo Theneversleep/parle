@@ -35,8 +35,8 @@ export function Brand() {
   </>
 }
 
-export function Listen({ text, title = 'Écouter la phrase', label = 'Écouter', variant = 'default' }: { text: string; title?: string; label?: string; variant?: keyof typeof listenStyles }) {
-  return <button type="button" className={listenStyles[variant]} aria-label={title} title={title} onClick={() => speakPhrase(text)}>
+export function Listen({ text, title = 'Écouter la phrase', label = 'Écouter', variant = 'default', language = 'en-US' }: { text: string; title?: string; label?: string; variant?: keyof typeof listenStyles; language?: string }) {
+  return <button type="button" className={listenStyles[variant]} aria-label={title} title={title} onClick={() => speakPhrase(text, 0.95, language)}>
     <Icon name="volume_up" size={variant === 'revision' ? 18 : 16} /><span className={variant === 'turn' ? 'hidden lg:inline' : ''}>{label}</span>
   </button>
 }

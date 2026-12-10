@@ -13,7 +13,7 @@ export function isLevel(level: unknown): level is Level {
   return levels.some(candidate => candidate === level)
 }
 
-export function sessionConfig(activityId: string, level: Level) {
+export function sessionConfig(activityId: string, level: Level, start = false) {
   const placement = activityId === 'placement'
   const activity = activities.find(item => item.id === activityId)
   const instructions = placement ? 'This session is used only to capture English practice responses.' : [
@@ -21,11 +21,12 @@ export function sessionConfig(activityId: string, level: Level) {
     `The learner is CEFR ${level}. Adapt vocabulary, pace and complexity, and ask one question at a time.`,
     `Activity: ${activity?.title}. Objective: ${activity?.objective}`,
     activity?.kind === 'lesson' ? `Selected CEFR oral outcome (French summary): ${cefrLevels[level].oral.summary} Focus on what the learner communicates. Accept any natural wording that achieves the task.` : '',
-    activity ? `Start the conversation with: ${activity.opening}` : '',
+    start && activity ? `Open once with: ${activity.opening}` : '',
     activity?.kind === 'scenario' ? 'Stay in character and work toward the scene objective.' : '',
     activity?.roleplay ? `${activity.roleplay.coach} Use natural professional English appropriate to the learner’s level.` : '',
     activity?.prompts ? `Guide the learner through these exercises, in order: 1. ${activity.prompts[0]} 2. ${activity.prompts[1]} Then continue with a short conversation to practise both skills.` : '',
     'Speak English by default. After each learner turn, correct at most one meaningful grammar or vocabulary issue, if present.',
+    'Respond to the learner’s latest answer before asking a relevant follow-up. Vary the wording and topic as the exchange develops; do not repeat a previous question unless the learner asks you to.',
     'Begin any correction with a short, natural French explanation and model the corrected phrase in English, then continue the exchange naturally.',
     'Acknowledge correct responses naturally and never invent an error or diagnose pronunciation. Keep responses to 2–3 short sentences.',
     'If the learner switches to French to ask for help, answer briefly in French before returning to English.',

@@ -1,4 +1,4 @@
-import { dailyGoalOptions, isPracticeSpan } from '../../../lib/daily-practice.ts'
+import { dailyGoalOptions, isPracticeResult, isPracticeSpan } from '../../../lib/daily-practice.ts'
 import { localStore } from '../../../lib/local-store.ts'
 import { acceptsOrigin, asRecord, fail, json, jsonBody } from '../../../lib/provider.ts'
 
@@ -54,6 +54,9 @@ export async function PATCH(request: Request) {
     }
     if (body.type === 'span' && isPracticeSpan(body.span) && body.span.end - body.span.start <= 2_500) {
       return json(localStore().updatePractice({ type: 'span', span: body.span }))
+    }
+    if (body.type === 'result' && isPracticeResult(body.result)) {
+      return json(localStore().updatePractice({ type: 'result', result: body.result }))
     }
     return fail('Pratique invalide.', 400)
   } catch { return unavailable() }

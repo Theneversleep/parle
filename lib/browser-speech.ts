@@ -25,10 +25,10 @@ export function browserSpeechAvailable() {
   return Boolean(recognitionClass())
 }
 
-export function speakPhrase(text: string, rate = 0.95) {
+export function speakPhrase(text: string, rate = 0.95, language = 'en-US') {
   if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return false
   const utterance = new SpeechSynthesisUtterance(text)
-  utterance.lang = 'en-US'
+  utterance.lang = language
   utterance.rate = rate
   speechSynthesis.cancel()
   speechSynthesis.speak(utterance)
@@ -41,11 +41,11 @@ type SpeechCallbacks = {
   error: (message: string) => void
 }
 
-function captureSpeech(callbacks: SpeechCallbacks, continuous: boolean) {
+function captureSpeech(callbacks: SpeechCallbacks, continuous: boolean, language = 'en-US') {
   const SpeechRecognition = recognitionClass()
   if (!SpeechRecognition) throw new Error('La dictée vocale est indisponible dans ce navigateur. Essaie dans Chrome.')
   const recognition = new SpeechRecognition()
-  recognition.lang = 'en-US'
+  recognition.lang = language
   recognition.continuous = continuous
   recognition.interimResults = false
   let transcript = ''
@@ -94,8 +94,8 @@ function captureSpeech(callbacks: SpeechCallbacks, continuous: boolean) {
   return { cancel, stop }
 }
 
-export function listenOnce(callbacks: SpeechCallbacks) {
-  return captureSpeech(callbacks, false).cancel
+export function listenOnce(callbacks: SpeechCallbacks, language = 'en-US') {
+  return captureSpeech(callbacks, false, language).cancel
 }
 
 export function recordSpeech(callbacks: SpeechCallbacks) {

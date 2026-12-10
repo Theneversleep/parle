@@ -80,7 +80,7 @@ export function ShortLesson({ lesson, backHref, onComplete, onContinue, onActivi
           setListening(false)
           setVoiceError(message)
         },
-      })
+      }, lesson.sourceUrl ? 'en-GB' : 'en-US')
     } catch (issue) {
       setListening(false)
       setVoiceError(issue instanceof Error ? issue.message : 'Le micro est indisponible.')
@@ -118,13 +118,14 @@ export function ShortLesson({ lesson, backHref, onComplete, onContinue, onActivi
           {question.kind === 'speaking' ? 'Répète la phrase' : question.kind === 'order' ? 'Remets les mots dans l’ordre' : question.kind === 'writing' ? 'Écris en anglais' : question.stimulus?.mode === 'listen' ? 'Écoute et réponds' : question.stimulus ? 'Lis et réponds' : 'Choisis la bonne réponse'}
         </h1>
         <section className={`${sheet} flex flex-col items-start gap-md`} aria-label="Exercice">
-          {question.stimulus?.mode === 'listen' && <button className={secondary} type="button" onClick={() => setAudioUnavailable(!speakPhrase(question.stimulus?.text ?? '', 0.9))}>
+          {question.stimulus?.mode === 'listen' && <button className={secondary} type="button" onClick={() => setAudioUnavailable(!speakPhrase(question.stimulus?.text ?? '', 0.9, lesson.sourceUrl ? 'en-GB' : 'en-US'))}>
             <Icon name="volume_up" /> Écouter l’extrait
           </button>}
           {question.stimulus && (question.stimulus.mode === 'read' || audioUnavailable) &&
             <blockquote className="rounded-md bg-light-surface-container-low px-md py-sm text-body-lg" lang="en">{question.stimulus.text}</blockquote>}
           <h2 id="lesson-prompt" className="text-pretty font-utterance text-utterance-lg-mobile lg:text-utterance-lg" lang={question.promptLanguage ?? (question.kind === 'order' ? 'fr' : 'en')}>{question.prompt}</h2>
-          {question.kind === 'speaking' && <Listen text={question.prompt} label="Écouter le modèle" title="Écouter le modèle" />}
+          {question.kind === 'speaking' && <><Listen text={question.prompt} label="Écouter le modèle" title="Écouter le modèle" language={lesson.sourceUrl ? 'en-GB' : 'en-US'} />
+            <p className="text-label-sm text-light-on-surface-variant">La dictée vérifie les mots entendus, pas l’accent. Corrige sa transcription si besoin.</p></>}
           {question.kind === 'choice' ? <fieldset aria-labelledby="lesson-prompt" disabled={Boolean(feedback)} className="grid w-full gap-sm">
             {question.options.map(option => <label key={option} lang="en" className={`flex min-h-[50px] cursor-pointer items-center gap-sm rounded-md border px-md py-sm text-body-lg ${answer === option ? 'border-primary bg-soft-blue text-primary' : 'border-line bg-light-surface-container-low hover:border-primary'}`}>
               <input type="radio" name="answer" className="shrink-0 border-line text-primary" checked={option === answer} onChange={() => setAnswer(option)} /> {option}
@@ -145,10 +146,11 @@ export function ShortLesson({ lesson, backHref, onComplete, onContinue, onActivi
               {answer && <p className="text-body-lg"><span className="text-label-sm text-light-on-surface-variant">Ta transcription </span><span lang="en">{answer}</span></p>}
               {!feedback && <div className="flex flex-wrap gap-sm">
                 <button className={secondary} type="button" disabled={listening} onClick={startMicrophone}><Icon name="mic" /> {listening ? 'Je t’écoute…' : answer ? 'Réessayer au micro' : 'Parler'}</button>
-                <button className={secondary} type="button" onClick={switchToKeyboard}>Répondre au clavier</button>
+                <button className={secondary} type="button" onClick={switchToKeyboard}>{answer ? 'Corriger la transcription' : 'Répondre au clavier'}</button>
               </div>}
             </>}
           {voiceError && !feedback && <p role="status" className="text-body-md text-light-error">{voiceError}</p>}
+          {lesson.sourceUrl && <a className="text-label-sm text-primary underline underline-offset-4" href={lesson.sourceUrl} target="_blank" rel="noopener noreferrer">Phrase d’origine · book2 / Goethe Verlag</a>}
         </section>
       </div>
 

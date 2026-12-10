@@ -46,8 +46,10 @@ test('SQLite merges practice from two connections and honors level-only privacy'
     first.updatePractice({ type: 'span', span: { start, end: start + 2_000, activity: 'lesson' } })
     second.updatePractice({ type: 'span', span: { start: start + 1_000, end: start + 3_000, activity: 'oral' } })
     second.updatePractice({ type: 'goal', minutes: 15 })
+    second.updatePractice({ type: 'result', result: { id: 'book2-boissons', kind: 'lesson', completedAt: start, score: 4, total: 4, passed: true } })
     assert.deepEqual(dailyPracticeTotals(first.snapshot().practice, new Date(start)), { lessonSeconds: 2, oralSeconds: 1 })
     assert.equal(first.snapshot().practice.goalMinutes, 15)
+    assert.equal(first.snapshot().practice.results['2026-12-09'][0].id, 'book2-boissons')
 
     first.saveProfile({ ...first.snapshot().profile, retention: 'level', completed: ['private-result'] })
     assert.deepEqual(second.snapshot().profile.completed, [])

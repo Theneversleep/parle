@@ -1,5 +1,6 @@
 import { levels, type Level } from './catalog.ts'
 import { courseLessons, type CourseLesson } from './course.ts'
+import { book2Lessons } from './book2.ts'
 import type { Message } from './conversation.ts'
 import { levelAssessments, type Assessment } from './curriculum.ts'
 import { curriculumRevision, currentResult, levelBilan, productionMinimum } from './bilan.ts'
@@ -79,7 +80,7 @@ function readResults(raw: unknown) {
   const entries = raw as Record<string, Partial<AssessmentRecord> | undefined>
   for (const level of levels) {
     const tasks = [
-      ...[...Object.values(levelAssessments[level]), ...courseLessons[level]].map(({ id, questions }) => ({ id, total: questions.length, production: false })),
+      ...[...Object.values(levelAssessments[level]), ...courseLessons[level], ...book2Lessons.filter(lesson => lesson.level === level)].map(({ id, questions }) => ({ id, total: questions.length, production: false })),
       ...Object.values(productionForLevel(level)).map(({ id }) => ({ id, total: productionCriteria.length, production: true })),
     ]
     for (const { id, total, production } of tasks) {

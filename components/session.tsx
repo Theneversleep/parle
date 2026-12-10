@@ -27,6 +27,7 @@ type Props = {
   onRecord: (record: SessionRecord) => void
   onComplete: (lesson: string) => void
   onPractice: () => void
+  onOralComplete: (sessionId: string) => void
   onVoiceActivity: (active: boolean) => void
   paused: boolean
   onContinue: () => void
@@ -65,7 +66,7 @@ function ActivityContext({ activity, turns, onInsert }: {
 }
 
 export function PracticeSession(props: Props) {
-  const { activity, level, coach, onCheckCoach, saveCorrections, saveHistory, onCorrection, onRecord, onComplete, paused, onContinue, continueLabel, onPractice, onVoiceActivity } = props
+  const { activity, level, coach, onCheckCoach, saveCorrections, saveHistory, onCorrection, onRecord, onComplete, paused, onContinue, continueLabel, onPractice, onOralComplete, onVoiceActivity } = props
   const codex = coach === 'codex'
   const liveAvailable = codex || coach === 'realtime'
   const [service, setService] = useState<'live' | 'codex' | null>(null)
@@ -96,6 +97,11 @@ export function PracticeSession(props: Props) {
     connection.signal !== 'idle' && connection.signal !== 'connecting' && connection.signal !== 'disconnected'
   const exchangingAudio = connection.signal === 'hearing' || (connection.signal === 'speaking' && !audioBlocked)
   const voiceTurns = messages.filter(message => message.mode === 'voice' && message.status === 'done').length
+  const spokenAnswers = messages.filter(message => message.mode === 'voice' && message.role === 'learner' && message.status === 'done').length
+  const coachReplies = messages.filter(message => message.mode === 'voice' && message.role === 'coach' && message.status === 'done').length
+  useEffect(() => {
+    if (spokenAnswers >= 3 && coachReplies >= 3) onOralComplete(sessionId)
+  }, [coachReplies, onOralComplete, sessionId, spokenAnswers])
   useEffect(() => {
     if (!voiceConnected) return
     onVoiceActivity(true)
@@ -385,7 +391,13 @@ export function PracticeSession(props: Props) {
                       : <span className={`text-label-sm ${coach ? 'text-light-on-surface-variant' : 'text-primary'}`}>{coach ? 'Le coach' : 'Toi'}{service ? ` · ${time}` : ''}</span>}
                     {current && service && <span className="hidden text-label-sm tabular-nums text-light-on-surface-variant lg:inline">{time}</span>}
                   </div>
-                  {!coach && message.mode === 'voice' && <span className="text-label-sm text-light-on-surface-variant">Voix transcrite</span>}
+                  {!coach && message.mode === 'voice' && <span className="flex items-center gap-xs text-label-sm text-light-on-surface-variant">Voix transcrite
+                    {message.status === 'done' && !ended && <button type="button" className="text-primary underline underline-offset-2" title="Corriger la phrase puis l’envoyer au coach" onClick={() => {
+                      setDraft(`I meant: ${message.text}`)
+                      chooseMode('text')
+                      requestAnimationFrame(() => input.current?.focus())
+                    }}>Rectifier</button>}
+                  </span>}
                   {message.status === 'interrupted' && <span className="text-label-sm text-light-on-surface-variant">Interrompu</span>}
                   {message.text && coach && message.status !== 'pending' && (!lesson || service) && <span className={current ? '' : 'hidden lg:inline-flex'}><Listen text={message.text} title="Réécouter la réponse" label={current ? 'Réécouter' : 'Écouter'} variant="turn" /></span>}
                 </div>

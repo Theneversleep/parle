@@ -11,7 +11,7 @@ const navigation = [
 
 function activeHref(pathname: string) {
   if (pathname.startsWith('/atelier')) return '/atelier'
-  if (pathname.startsWith('/parcours') || pathname.startsWith('/apprendre') || pathname.startsWith('/exercices') || pathname.startsWith('/bilan') || pathname.startsWith('/productions') || pathname === '/prononciation') return '/'
+  if (pathname.startsWith('/parcours') || pathname.startsWith('/apprendre') || pathname.startsWith('/exercices') || pathname.startsWith('/bilan') || pathname.startsWith('/productions') || pathname.startsWith('/book2') || pathname === '/prononciation') return '/'
   if (pathname.startsWith('/diagnostic') || pathname.startsWith('/suivi')) return '/suivi'
   return pathname
 }

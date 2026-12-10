@@ -106,6 +106,9 @@ export function CourseMap({ level, activeLevel, profile, unitSlug, onPromote }: 
         {!future && <Link href={`/parcours/${level.toLowerCase()}/lecons`} className="inline-flex min-h-11 items-center gap-xs text-label-sm text-primary hover:underline">
           <Icon name="mic" /> Parler avec le coach
         </Link>}
+        <Link href="/book2" className="inline-flex min-h-11 items-center gap-xs text-label-sm text-primary hover:underline">
+          <Icon name="record_voice_over" /> Exercices book2
+        </Link>
       </aside>
     </div>
   </Page>

@@ -164,7 +164,7 @@ export class RealtimeSession {
       const result = await fetch(this.codex ? '/api/codex-live' : '/api/realtime', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(this.codex ? { activity, level, sdp: offer.sdp, history: recent } : { activity, level, sdp: offer.sdp }),
+        body: JSON.stringify(this.codex ? { activity, level, sdp: offer.sdp, history: recent } : { activity, level, sdp: offer.sdp, opening: opening && !history.length }),
         signal: request.signal,
       })
       if (!result.ok) throw new Error(await responseError(result, 'La connexion au coach a échoué.'))

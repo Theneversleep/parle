@@ -1,12 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { emptyProfile, retainProfile, rememberSession, readProfile, practiceStreak } from '../lib/profile.ts'
+import { emptyProfile, retainProfile, rememberSession, readProfile, recordAssessment, practiceStreak } from '../lib/profile.ts'
 import { conversationEvent, historyItem, rememberable } from '../lib/conversation.ts'
 import { placementAnswers, sessionConfig } from '../lib/contracts.ts'
 import { voiceTranscript, type CodexVoiceFrame } from '../lib/live-voice.ts'
 import { readNdjson } from '../lib/ndjson.ts'
 import { coachTextPrefix } from '../lib/coach-reply.ts'
 import { activities, levels, lessonsForLevel, professionalScenarios, scenarios, scenariosForLevel, type Scenario } from '../lib/catalog.ts'
+import { book2Lessons } from '../lib/book2.ts'
+import { answerMatches } from '../lib/learning.ts'
 
 test('reducing retention drops the data excluded by the new setting', () => {
   const full = {
@@ -73,11 +75,31 @@ test('professional scenes have distinct IDs and give the coach a role and level'
   assert.equal(new Set(activities.map(activity => activity.id)).size, activities.length)
   for (const scene of professionalScenarios) {
     assert.ok(activities.includes(scene))
-    const { instructions } = sessionConfig(scene.id, 'B2')
+    const { instructions } = sessionConfig(scene.id, 'B2', true)
     assert.ok(instructions.includes('CEFR B2'))
     assert.ok(instructions.includes(scene.opening))
     assert.ok(instructions.includes(scene.roleplay.coach))
   }
+})
+
+test('opening is only given to a new live session and follow-ups must vary', () => {
+  const first = sessionConfig('restaurant', 'A2', true).instructions
+  const continued = sessionConfig('restaurant', 'A2').instructions
+  assert.ok(first.includes('Good evening. Are you ready to order?'))
+  assert.ok(!continued.includes('Good evening. Are you ready to order?'))
+  assert.ok(continued.includes('do not repeat a previous question'))
+})
+
+test('book2 lessons have distinct sources and four answerable native exercises', () => {
+  assert.equal(book2Lessons.length, 4)
+  assert.equal(new Set(book2Lessons.map(lesson => lesson.id)).size, book2Lessons.length)
+  for (const lesson of book2Lessons) {
+    assert.match(lesson.sourceUrl, /^https:\/\/www\.goethe-verlag\.com\/book2\/FR\/FREN\/FREN\d{3}\.HTM$/)
+    assert.deepEqual(lesson.questions.map(question => question.kind), ['writing', 'order', 'writing', 'speaking'])
+    for (const question of lesson.questions) assert.ok(answerMatches(question, question.answers[0]))
+  }
+  const scored = recordAssessment({ ...emptyProfile(), level: 'A1' }, book2Lessons[0], 4)
+  assert.equal(readProfile(JSON.stringify(scored)).results[book2Lessons[0].id].best, 4)
 })
 
 test('every CEFR level offers guided lessons, pronunciation and both types of role-play', () => {

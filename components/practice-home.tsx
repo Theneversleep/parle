@@ -14,6 +14,7 @@ export function PracticeHome() {
     { href: workshopHref(free, activeLevel), title: 'Conversation libre', detail: 'Choisis ton sujet et échange avec le coach au micro ou au clavier.', icon: 'graphic_eq', tone: 'bg-soft-blue text-primary' },
     { href: situations, title: 'Situations du quotidien', detail: 'Entraîne-toi à parler dans une situation concrète.', icon: 'theater_comedy', tone: 'bg-mint text-light-on-tertiary-container' },
     { href: `${situations}/professionnel`, title: 'Anglais professionnel', detail: 'Pratique des échanges dans un contexte de travail.', icon: 'work', tone: 'bg-soft-lilac text-light-on-secondary-container' },
+    { href: '/book2', title: 'Exercices book2', detail: 'Traduis, écoute et répète des phrases en anglais UK.', icon: 'record_voice_over', tone: 'bg-soft-butter text-light-on-warning-container' },
   ]
   return <Page>
     <PageHeader overline={`Pratique · ${activeLevel}`} title="Atelier" />
@@ -22,7 +23,7 @@ export function PracticeHome() {
       <Link href={workshopHref(session.activity, session.level)} className={secondary}>Reprendre la séance <Icon name="arrow_forward" /></Link>
     </section>}
     <div className="grid items-start gap-lg xl:grid-cols-[minmax(0,1fr)_276px]">
-      <ul className="grid gap-md md:grid-cols-3 xl:grid-cols-2">
+      <ul className="grid gap-md md:grid-cols-2">
         {choices.map(({ href, title, detail, icon, tone }) => <li key={href}>
           <Link href={href} className={`${sheet} flex h-full flex-col items-start gap-sm hover:border-primary`}>
             <span className={`flex h-10 w-10 items-center justify-center rounded ${tone}`}><Icon name={icon} size={22} /></span>

@@ -35,6 +35,11 @@ test('local data routes migrate, validate and erase SQLite state on loopback onl
     assert.equal((await practice(request('PATCH', { type: 'span', span: { start: 10, end: 5_000, activity: 'lesson' } }))).status, 400)
     assert.equal((await practice(request('PATCH', { type: 'goal', minutes: 15 }))).status, 200)
     assert.equal((await (await read(request('GET'))).json()).practice.goalMinutes, 15)
+    const result = { id: 'book2-boissons', kind: 'lesson', completedAt: Date.now(), score: 4, total: 4, passed: true }
+    assert.equal((await practice(request('PATCH', { type: 'result', result: { ...result, score: 8 } }))).status, 400)
+    assert.equal((await practice(request('PATCH', { type: 'result', result }))).status, 200)
+    const stored = await (await read(request('GET'))).json()
+    assert.equal(Object.values(stored.practice.results).flat().length, 1)
 
     assert.equal((await saveProfile(request('PUT', { profile: { ...profile, retention: 'level' } }))).status, 200)
     assert.equal((await (await read(request('GET'))).json()).practice.goalMinutes, 30)

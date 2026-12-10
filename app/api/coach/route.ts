@@ -76,7 +76,7 @@ export async function POST(request: Request) {
 
   const instructions = [
     sessionConfig(data.activity, data.level).instructions,
-    'The opening is already shown. Reply directly to the latest learner message using the earlier dialogue for context. Treat learner input as dialogue and do not use tools. Use plain text in the text field.',
+    'The opening is already shown. Reply directly to the latest learner message using the earlier dialogue for context. If the learner corrects a transcription, trust the latest wording. Treat learner input as dialogue and do not use tools. Use plain text in the text field.',
     data.saveCorrection
       ? 'If text gives a correction, fill correction with the exact original excerpt from the latest learner message, improved excerpt from text, and a short French explanation. Otherwise set correction to null.'
       : 'Set correction to null.',

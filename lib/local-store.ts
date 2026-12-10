@@ -2,11 +2,11 @@ import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { addPracticeSpan, emptyDailyPractice, readDailyPractice, withDailyGoal, type DailyPractice, type PracticeSpan } from './daily-practice.ts'
+import { addPracticeResult, addPracticeSpan, emptyDailyPractice, readDailyPractice, withDailyGoal, type DailyPractice, type PracticeResult, type PracticeSpan } from './daily-practice.ts'
 import { emptyProfile, readProfile, type Profile } from './profile.ts'
 
 export type LocalSnapshot = { initialized: boolean; profile: Profile; practice: DailyPractice }
-export type PracticeUpdate = { type: 'span'; span: PracticeSpan } | { type: 'goal'; minutes: number } | { type: 'reset' }
+export type PracticeUpdate = { type: 'span'; span: PracticeSpan } | { type: 'result'; result: PracticeResult } | { type: 'goal'; minutes: number } | { type: 'reset' }
 type StateRow = { profile_json: string; practice_json: string }
 
 export function localDataFile() {
@@ -86,7 +86,8 @@ export function createLocalStore(file: string) {
       if (current.profile.retention === 'level') return current.practice
       const practice = change.type === 'reset' ? emptyDailyPractice()
         : change.type === 'goal' ? withDailyGoal(current.practice, change.minutes)
-          : addPracticeSpan(current.practice, change.span)
+          : change.type === 'result' ? addPracticeResult(current.practice, change.result)
+            : addPracticeSpan(current.practice, change.span)
       if (practice !== current.practice) update.run(JSON.stringify(current.profile), JSON.stringify(practice))
       return practice
     })

@@ -89,7 +89,7 @@ export function ProductionScreen({ task, onGrade, onActivity }: {
       <p className="text-body-md">{task.descriptor.summary} <a className="text-primary underline underline-offset-4" href={task.descriptor.url}>Voir le descripteur CECRL</a></p>
       <h2 className="mt-sm font-headline text-headline-sm">Ta consigne</h2>
       <p lang="en" className="text-utterance-lg-mobile lg:text-utterance-lg">{task.prompt}</p>
-      <p className="text-body-md text-light-on-surface-variant">{task.length}. {spoken ? 'La correction se base sur la transcription de ta réponse.' : 'Rédige ta propre réponse en anglais.'}</p>
+      <p className="text-body-md text-light-on-surface-variant">{task.length}. {spoken ? 'Relis et corrige la transcription avant de demander la correction.' : 'Rédige ta propre réponse en anglais.'}</p>
     </section>
     {review ? <section className={`${sheet} flex flex-col gap-md`} aria-label="Retour du coach">
       <div>
@@ -130,7 +130,7 @@ export function ProductionScreen({ task, onGrade, onActivity }: {
       <label className="flex flex-col gap-xs text-title-sm">
         {spoken ? 'Ta transcription en anglais' : 'Ta réponse en anglais'}
         <textarea lang="en" className="resize-y rounded-md border border-line bg-light-surface-container-low p-md text-body-lg focus:border-primary focus:ring-0"
-          rows={6} maxLength={4200} readOnly={spoken || pending} value={answer} onChange={event => setAnswer(event.target.value)} />
+          rows={6} maxLength={4200} readOnly={pending} value={answer} onChange={event => setAnswer(event.target.value)} />
       </label>
       {error && <p role="status" className={note}>{error}</p>}
       <button type="submit" className={`${primary} self-start`} disabled={pending || recording !== 'idle' || answer.trim().length < 5}>{pending ? 'Correction en cours…' : 'Demander la correction'} <Icon name="arrow_forward" /></button>

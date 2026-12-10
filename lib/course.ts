@@ -17,6 +17,7 @@ export type CourseLesson = {
   level: Level
   title: string
   review: boolean
+  sourceUrl?: string
   questions: readonly CourseQuestion[]
 }
 
