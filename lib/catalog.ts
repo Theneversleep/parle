@@ -52,8 +52,9 @@ export type Scenario = Activity & {
 
 export const free: Activity = {
   id: 'free', title: 'Conversation libre', kind: 'free',
-  detail: 'Choisis un sujet et commence à parler.', objective: 'Tenir une conversation en anglais.',
-  opening: 'Hi! What would you like to talk about today?',
+  detail: 'Discute en anglais à ton rythme. Si tu bloques, le coach t’aide en français à trouver les mots.',
+  objective: 'Gagner en fluidité en racontant, en réagissant et en reformulant tes idées.',
+  opening: 'Hi, I’m Parlé. What has been on your mind today? Take your time.',
   phrases: ['Could you say that again?', 'Let me think for a second.', 'How do you say… in English?'],
 }
 

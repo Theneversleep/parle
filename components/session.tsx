@@ -379,6 +379,7 @@ export function PracticeSession(props: Props) {
               <Listen text={activity.opening} title="Écouter la question de départ" variant="turn" />
             </div>
             <p lang="en" className="text-pretty text-utterance-lg-mobile lg:text-utterance-lg">{activity.opening}</p>
+            {activity.kind === 'free' && <p className="text-body-md text-light-on-primary-container">Tu peux chercher tes mots en français : le coach t’aide à les dire en anglais, puis reprend la discussion.</p>}
           </article>}
           <div className="flex flex-col gap-md" role="log" aria-label="Transcription en direct" aria-live="polite">
             {messages.map((message, index) => {
@@ -401,7 +402,7 @@ export function PracticeSession(props: Props) {
                   {message.status === 'interrupted' && <span className="text-label-sm text-light-on-surface-variant">Interrompu</span>}
                   {message.text && coach && message.status !== 'pending' && (!lesson || service) && <span className={current ? '' : 'hidden lg:inline-flex'}><Listen text={message.text} title="Réécouter la réponse" label={current ? 'Réécouter' : 'Écouter'} variant="turn" /></span>}
                 </div>
-                <p lang="en" className="whitespace-pre-wrap break-words text-pretty text-utterance-lg-mobile lg:text-utterance-lg">{message.text || (message.status === 'failed' ? 'La transcription n’a pas abouti.' : '…')}</p>
+                <p lang={activity.kind === 'free' ? undefined : 'en'} className="whitespace-pre-wrap break-words text-pretty text-utterance-lg-mobile lg:text-utterance-lg">{message.text || (message.status === 'failed' ? 'La transcription n’a pas abouti.' : '…')}</p>
               </article>
             })}
             {!messages.length && liveAvailable && service === 'live' && !codex && connection.signal !== 'disconnected' && <p className="text-body-md text-light-on-surface-variant">Le coach prépare la première question.</p>}
@@ -426,7 +427,8 @@ export function PracticeSession(props: Props) {
                 aria-label="Clavier" aria-pressed={connection.mode === 'text'} title="Clavier (C)" onClick={() => chooseMode('text')}><Icon name="keyboard" size={18} /> <span className="hidden sm:inline">Clavier</span></button>
             </div>
             <>
-              <input ref={input} aria-label="Écrire une réponse en anglais" placeholder="Écris en anglais…" lang="en" maxLength={2800}
+              <input ref={input} aria-label={activity.kind === 'free' ? 'Répondre en anglais ou demander de l’aide en français' : 'Écrire une réponse en anglais'}
+                placeholder={activity.kind === 'free' ? 'Anglais / français…' : 'Écris en anglais…'} lang={activity.kind === 'free' ? undefined : 'en'} maxLength={2800}
                 className={`${field} min-h-[44px] min-w-0 w-full text-body-lg`} value={draft} onChange={event => setDraft(event.target.value)} />
               <button type="submit" className="inline-flex h-[44px] w-[44px] items-center justify-center gap-xs rounded-full bg-primary text-label-lg text-light-on-primary hover:bg-pressed lg:w-auto lg:px-lg"
                 aria-label="Envoyer" disabled={busy || !liveAvailable || !draft.trim() || (!codex && connection.signal === 'disconnected')}><span className="hidden lg:inline">Envoyer</span><Icon name="arrow_upward" size={20} /></button>

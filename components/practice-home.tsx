@@ -11,7 +11,7 @@ export function PracticeHome() {
   const { activeLevel, session, hasOpenedWorkshop } = useWorkspace()
   const situations = `/atelier/situations/${activeLevel.toLowerCase()}`
   const choices = [
-    { href: workshopHref(free, activeLevel), title: 'Conversation libre', detail: 'Choisis ton sujet et échange avec le coach au micro ou au clavier.', icon: 'graphic_eq', tone: 'bg-soft-blue text-primary' },
+    { href: workshopHref(free, activeLevel), title: 'Conversation libre', detail: free.detail, icon: 'graphic_eq', tone: 'bg-soft-blue text-primary' },
     { href: situations, title: 'Situations du quotidien', detail: 'Entraîne-toi à parler dans une situation concrète.', icon: 'theater_comedy', tone: 'bg-mint text-light-on-tertiary-container' },
     { href: `${situations}/professionnel`, title: 'Anglais professionnel', detail: 'Pratique des échanges dans un contexte de travail.', icon: 'work', tone: 'bg-soft-lilac text-light-on-secondary-container' },
     { href: '/book2', title: 'Exercices book2', detail: 'Traduis, écoute et répète des phrases en anglais UK.', icon: 'record_voice_over', tone: 'bg-soft-butter text-light-on-warning-container' },

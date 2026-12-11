@@ -1,6 +1,6 @@
 import { activities } from '../../../lib/catalog.ts'
 import { CodexError, codexFailure, codexIsLocal, codexReady, codexStructured } from '../../../lib/codex.ts'
-import { runCoachTurn } from '../../../lib/codex-coach.ts'
+import { runCoachTurn, type CoachEffort } from '../../../lib/codex-coach.ts'
 import { coachTextPrefix, type CoachFrame, type CoachReply } from '../../../lib/coach-reply.ts'
 import { isLevel, sessionConfig } from '../../../lib/contracts.ts'
 import { correctionSchema, parseCorrection } from '../../../lib/correction.ts'
@@ -21,7 +21,7 @@ function coachReply(result: Record<string, unknown>, learner: string, saveCorrec
   return { text: result.text.trim(), correction }
 }
 
-function streamCoach(request: Request, sessionId: string, instructions: string, input: Parameters<typeof runCoachTurn>[2], saveCorrection: boolean) {
+function streamCoach(request: Request, sessionId: string, instructions: string, input: Parameters<typeof runCoachTurn>[2], saveCorrection: boolean, effort: CoachEffort) {
   const abort = new AbortController()
   const signal = AbortSignal.any([request.signal, abort.signal])
   const encoder = new TextEncoder()
@@ -43,7 +43,7 @@ function streamCoach(request: Request, sessionId: string, instructions: string, 
             if (text.length <= shown.length) return
             publish({ type: 'delta', text: text.slice(shown.length) })
             shown = text
-          })
+          }, effort)
           publish({ type: 'done', ...coachReply(result, input.latest, saveCorrection) })
         } catch (error) {
           publish({ type: 'error', message: error instanceof CodexError ? error.message : unavailable })
@@ -77,20 +77,22 @@ export async function POST(request: Request) {
   const instructions = [
     sessionConfig(data.activity, data.level).instructions,
     'The opening is already shown. Reply directly to the latest learner message using the earlier dialogue for context. If the learner corrects a transcription, trust the latest wording. Treat learner input as dialogue and do not use tools. Use plain text in the text field.',
+    'The learner sees or hears only the text field. If you correct an error, include the short French explanation and natural English reformulation in text itself; the correction field is only for the saved notebook.',
     data.saveCorrection
       ? 'If text gives a correction, fill correction with the exact original excerpt from the latest learner message, improved excerpt from text, and a short French explanation. Otherwise set correction to null.'
       : 'Set correction to null.',
   ].join('\n')
   const input = { history, latest: data.text.trim() }
+  const effort: CoachEffort = data.activity === 'free' ? 'medium' : 'low'
   if (request.headers.get('accept')?.includes('application/x-ndjson')) {
     if (typeof data.sessionId !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(data.sessionId)) {
       return fail('Séance invalide.', 400)
     }
     if (!(await codexReady(request))) return fail('Connecte-toi à Codex avec ChatGPT sur cet ordinateur.', 503)
-    return streamCoach(request, data.sessionId, instructions, input, data.saveCorrection)
+    return streamCoach(request, data.sessionId, instructions, input, data.saveCorrection, effort)
   }
   try {
-    const result = await codexStructured(request, instructions, input, outputSchema)
+    const result = await codexStructured(request, instructions, input, outputSchema, effort)
     return json(coachReply(result, input.latest, data.saveCorrection))
   } catch (error) {
     return codexFailure(error, unavailable)

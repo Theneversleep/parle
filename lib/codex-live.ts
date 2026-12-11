@@ -104,7 +104,7 @@ export async function codexLive(request: Request, sdp: string, instructions: str
             clearTimeout(startup)
             negotiated = true
             publish({ type: 'sdp', sdp: params.sdp })
-            if (opening) send('thread/realtime/appendSpeech', { threadId, text: `Greet the learner now in English and then listen. Say: ${opening}` }, 5)
+            if (opening) send('thread/realtime/appendSpeech', { threadId, text: `Say this opening once, then wait for the learner to finish their reply: ${opening}` }, 5)
           } else if (event.method === 'thread/realtime/closed') {
             finish('La séance vocale Codex est terminée.')
           } else if (negotiated && (params.role === 'user' || params.role === 'assistant')) {

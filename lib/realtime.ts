@@ -1,5 +1,5 @@
 import { conversationEvent, historyItem, rememberable, type Message, type RealtimeEvent } from './conversation'
-import { voiceTranscript, type CodexVoiceFrame } from './live-voice'
+import { voiceActivitySignal, voiceTranscript, type CodexVoiceFrame } from './live-voice'
 import { readNdjson } from './ndjson'
 import type { Level } from './catalog'
 
@@ -114,8 +114,7 @@ export class RealtimeSession {
         }
         const messages = voiceTranscript(this.messages, frame, () => crypto.randomUUID())
         if (messages !== this.messages) this.publish(messages)
-        const active = messages.filter(message => message.status === 'pending')
-        this.state({ signal: active.some(message => message.role === 'coach') ? 'speaking' : active.length ? 'hearing' : 'ready' })
+        this.state({ signal: voiceActivitySignal(messages, frame) })
       }
       if (run === this.generation) this.disconnect()
     } catch {

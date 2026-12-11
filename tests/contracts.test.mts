@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { emptyProfile, retainProfile, rememberSession, readProfile, recordAssessment, practiceStreak } from '../lib/profile.ts'
 import { conversationEvent, historyItem, rememberable } from '../lib/conversation.ts'
 import { placementAnswers, sessionConfig } from '../lib/contracts.ts'
-import { voiceTranscript, type CodexVoiceFrame } from '../lib/live-voice.ts'
+import { voiceActivitySignal, voiceTranscript, type CodexVoiceFrame } from '../lib/live-voice.ts'
 import { readNdjson } from '../lib/ndjson.ts'
 import { coachTextPrefix } from '../lib/coach-reply.ts'
 import { activities, levels, lessonsForLevel, professionalScenarios, scenarios, scenariosForLevel, type Scenario } from '../lib/catalog.ts'
@@ -90,6 +90,18 @@ test('opening is only given to a new live session and follow-ups must vary', () 
   assert.ok(continued.includes('do not repeat a previous question'))
 })
 
+test('free conversation coaches in French when useful without turning every reply into a question', () => {
+  const free = sessionConfig('free', 'B1').instructions
+  const guided = sessionConfig('restaurant', 'B1').instructions
+  assert.match(free, /not an interviewer running through questions/)
+  assert.match(free, /Sometimes ask one open follow-up/)
+  assert.match(free, /short, natural French/)
+  assert.match(free, /what they meant/)
+  assert.match(free, /do not invent one/)
+  assert.match(free, /Never judge pronunciation/)
+  assert.doesNotMatch(guided, /not an interviewer running through questions/)
+})
+
 test('book2 lessons have distinct sources and four answerable native exercises', () => {
   assert.equal(book2Lessons.length, 4)
   assert.equal(new Set(book2Lessons.map(lesson => lesson.id)).size, book2Lessons.length)
@@ -137,6 +149,22 @@ test('live Codex groups overlapping user and coach captions independently', () =
   assert.deepEqual(turns.map(({ role, text, status }) => [role, text, status]), [
     ['learner', 'I would like tea.', 'done'], ['coach', 'Of course. Anything else?', 'done'],
   ])
+})
+
+test('the live voice status follows the learner, the real response gap and the coach', () => {
+  let messages: Parameters<typeof voiceTranscript>[0] = []
+  let id = 0
+  const frames: Extract<CodexVoiceFrame, { role: 'learner' | 'coach' }>[] = [
+    { type: 'delta', role: 'learner', text: 'I am' },
+    { type: 'done', role: 'learner', text: 'I am excited.' },
+    { type: 'delta', role: 'coach', text: 'That sounds' },
+    { type: 'done', role: 'coach', text: 'That sounds exciting.' },
+  ]
+  const signals = frames.map(frame => {
+    messages = voiceTranscript(messages, frame, () => String(++id))
+    return voiceActivitySignal(messages, frame)
+  })
+  assert.deepEqual(signals, ['hearing', 'thinking', 'speaking', 'ready'])
 })
 
 test('live Codex reads split JSON frames without losing accented transcript characters', async () => {

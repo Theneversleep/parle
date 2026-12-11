@@ -13,3 +13,10 @@ export function voiceTranscript(messages: Message[], frame: Extract<CodexVoiceFr
   if (!previous) return [...messages, { id: nextId(), role: frame.role, mode: 'voice', text, status }]
   return messages.map(message => message === previous ? { ...message, text, status } : message)
 }
+
+export function voiceActivitySignal(messages: Message[], frame: Extract<CodexVoiceFrame, { role: Message['role'] }>) {
+  if (messages.some(message => message.status === 'pending' && message.role === 'coach')) return 'speaking'
+  if (messages.some(message => message.status === 'pending' && message.role === 'learner')) return 'hearing'
+  if (frame.role === 'learner' && frame.type === 'done') return 'thinking'
+  return 'ready'
+}

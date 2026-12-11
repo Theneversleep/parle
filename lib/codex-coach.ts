@@ -8,6 +8,7 @@ import { asRecord } from './provider.ts'
 
 type CoachTurn = { role: 'learner' | 'coach'; text: string }
 type TurnInput = { history: CoachTurn[]; latest: string }
+export type CoachEffort = 'low' | 'medium'
 
 const unavailable = 'La réponse de Codex est indisponible. Réessaie dans un instant.'
 const interrupted = 'Codex répond déjà dans cette séance.'
@@ -26,11 +27,13 @@ class CoachThread {
   private closed = false
   readonly sessionId: string
   readonly instructions: string
+  readonly effort: CoachEffort
   busy = false
 
-  constructor(sessionId: string, instructions: string) {
+  constructor(sessionId: string, instructions: string, effort: CoachEffort) {
     this.sessionId = sessionId
     this.instructions = instructions
+    this.effort = effort
     this.child.on('error', () => this.close())
     this.child.stdin.on('error', () => this.close())
     this.child.once('close', () => {
@@ -112,14 +115,14 @@ class CoachThread {
     this.busy = true
     clearTimeout(this.idleTimer)
     let timedOut = false
-    const timeout = setTimeout(() => { timedOut = true; this.close() }, 25_000)
+    const timeout = setTimeout(() => { timedOut = true; this.close() }, this.effort === 'medium' ? 45_000 : 25_000)
     const abort = () => this.close()
     signal.addEventListener('abort', abort, { once: true })
     try {
       if (!this.threadId) await this.start()
       const turnId = ++this.requestId
       this.send('turn/start', {
-        threadId: this.threadId, effort: 'low', serviceTierForTurn: 'default', environments: [], outputSchema,
+        threadId: this.threadId, effort: this.effort, serviceTierForTurn: 'default', environments: [], outputSchema,
         input: [{ type: 'text', text: JSON.stringify(input), text_elements: [] }],
       }, turnId)
       let output: string | undefined
@@ -158,11 +161,11 @@ class CoachThread {
   }
 }
 
-export function runCoachTurn(sessionId: string, instructions: string, input: TurnInput, schema: object, signal: AbortSignal, onDelta: (delta: string) => void) {
+export function runCoachTurn(sessionId: string, instructions: string, input: TurnInput, schema: object, signal: AbortSignal, onDelta: (delta: string) => void, effort: CoachEffort = 'low') {
   signal.throwIfAborted()
   let thread = threads.get(sessionId)
   if (thread?.busy) throw new CodexError(429, interrupted)
-  const recent = thread?.instructions === instructions ? thread.historyAfterLastTurn(input.history) : null
+  const recent = thread?.instructions === instructions && thread.effort === effort ? thread.historyAfterLastTurn(input.history) : null
   if (thread && recent === null) {
     thread.close()
     thread = undefined
@@ -173,7 +176,7 @@ export function runCoachTurn(sessionId: string, instructions: string, input: Tur
       if (!idle) throw new CodexError(429, 'Codex répond déjà dans plusieurs séances.')
       idle.close()
     }
-    thread = new CoachThread(sessionId, instructions)
+    thread = new CoachThread(sessionId, instructions, effort)
     threads.set(sessionId, thread)
   }
   return thread.respond({ ...input, history: recent ?? input.history }, schema, signal, onDelta)

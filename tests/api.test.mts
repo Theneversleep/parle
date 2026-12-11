@@ -74,6 +74,7 @@ if (process.argv[2] === 'login') {
   assert.ok(process.argv.includes('read-only'))
   assert.ok(process.argv.includes('--ignore-user-config'))
   assert.ok(process.argv.includes('--output-schema'))
+  assert.ok(process.argv.includes('model_reasoning_effort="medium"'))
   const prompt = require('node:fs').readFileSync(0, 'utf8')
   assert.match(prompt, /"latest":"I go yesterday\."/)
   console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: JSON.stringify({
@@ -116,9 +117,11 @@ if (process.argv[2] === 'login') {
     if (request.method === 'initialize') send({ id: request.id, result: {} })
     if (request.method === 'thread/start') {
       assert.equal(request.params.ephemeral, true)
+      assert.match(request.params.baseInstructions, /not an interviewer running through questions/)
       send({ id: request.id, result: { thread: { id: 'thread-1' } } })
     }
     if (request.method !== 'turn/start') return
+    assert.equal(request.params.effort, 'medium')
     const input = JSON.parse(request.params.input[0].text)
     assert.deepEqual(input.history, [])
     const text = ++rounds === 1 ? 'Hello! What are you practising?' : 'Nice. What would you like to practise next?'
