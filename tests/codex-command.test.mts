@@ -68,3 +68,20 @@ test('Windows standalone installer is found outside PATH', async () => {
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+test('Windows launcher Codex installation takes precedence over a stale PATH entry', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'parle-codex-local-'))
+  const runtimeRoot = join(directory, 'runtime')
+  const entry = join(runtimeRoot, 'codex', 'node_modules', '@openai', 'codex', 'bin', 'codex.js')
+  try {
+    await mkdir(join(directory, 'runtime', 'codex', 'node_modules', '@openai', 'codex', 'bin'), { recursive: true })
+    await writeFile(entry, '')
+    await writeFile(join(directory, 'codex.exe'), '')
+    const command = resolveCodexCommand({ binary: 'codex', searchPath: directory, platform: 'win32',
+      appData: '', localAppData: '', runtimeRoot })
+    assert.equal(command.file, process.execPath)
+    assert.deepEqual(command.prefix, [entry])
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})

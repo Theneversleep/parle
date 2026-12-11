@@ -11,6 +11,7 @@ type Discovery = {
   home?: string
   appData?: string
   localAppData?: string
+  runtimeRoot?: string
 }
 
 function nodeShebang(file: string) {
@@ -45,6 +46,14 @@ export function resolveCodexCommand(options: Discovery = {}): CodexCommand {
   const explicit = isAbsolute(binary) || /[/\\]/.test(binary)
   const appData = options.appData ?? process.env.APPDATA
   const localAppData = options.localAppData ?? process.env.LOCALAPPDATA
+  const runtimeRoot = options.runtimeRoot ?? process.env.PARLE_RUNTIME_DIR ??
+    (process.env.PARLE_DATA_DIR ? join(process.env.PARLE_DATA_DIR, 'runtime') :
+      localAppData ? join(localAppData, 'Parlé', 'runtime') : '')
+  if (windows && !explicit && binary.toLowerCase() === 'codex' && runtimeRoot) {
+    const localEntry = join(runtimeRoot, 'codex', 'node_modules', '@openai', 'codex', 'bin', 'codex.js')
+    const localCommand = fromFile(localEntry, true)
+    if (localCommand) return localCommand
+  }
   const directories = explicit ? [''] : [
     ...(options.searchPath ?? process.env.PATH ?? '').split(delimiter).filter(Boolean),
     ...(windows
